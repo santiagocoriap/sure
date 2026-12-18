@@ -71,9 +71,6 @@ services:
       retries: 10
       start_period: 60s
     restart: unless-stopped
-    labels:
-      - sablier.enable=true
-      - sablier.group=sure
 
   worker:
     <<: *app-image
@@ -88,9 +85,6 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
-    labels:
-      - sablier.enable=true
-      - sablier.group=sure
 
   postgres:
     image: postgres:16
@@ -106,9 +100,6 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
-    labels:
-      - sablier.enable=true
-      - sablier.group=sure
 
   redis:
     image: redis:7
@@ -120,9 +111,6 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
-    labels:
-      - sablier.enable=true
-      - sablier.group=sure
 
 volumes:
   app-storage:
