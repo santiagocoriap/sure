@@ -4,7 +4,7 @@
 <% monthly_burden = active_plans.sum(&:monthly_amount) %>
 <% remaining_liability = active_plans.sum(&:remaining_amount) %>
 <% paid_to_date = active_plans.sum(&:paid_amount) %>
-<% utilization = card.utilization_percent %>
+<% utilization = card.estimated_utilization_percent %>
 <% can_manage = account.permission_for(Current.user).in?([ :owner, :full_control ]) %>
 <% due_count = active_plans.sum(&:installments_due_through) %>
 <% due_amount = active_plans.sum(&:amount_due_through) %>
