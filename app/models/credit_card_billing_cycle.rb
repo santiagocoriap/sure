@@ -4,19 +4,16 @@ class CreditCardBillingCycle < ApplicationRecord
   validates :closing_on, :due_on, presence: true
   validate :account_is_credit_card
   validate :due_after_closing
-  validate :one_override_per_closing_month
+  validate :closing_apart_from_others
 
   scope :ordered, -> { order(closing_on: :desc) }
 
-  # The override that governs the statement closing in the given month, if any.
-  scope :closing_in_month, ->(date) {
-    where(closing_on: date.beginning_of_month..date.end_of_month)
-  }
+  # A payment due date moves the installments that fall due on it.
+  after_commit :reschedule_installments, on: %i[create update destroy]
 
-  # The override whose payment is due in the given month, if any.
-  scope :due_in_month, ->(date) {
-    where(due_on: date.beginning_of_month..date.end_of_month)
-  }
+  # Two statements can close or fall due in one calendar month, but never this
+  # close together: that is the same statement entered twice.
+  MIN_DAYS_APART = 15
 
   private
     def account_is_credit_card
@@ -32,14 +29,22 @@ class CreditCardBillingCycle < ApplicationRecord
       errors.add(:due_on, "must be after the closing date")
     end
 
-    def one_override_per_closing_month
+    def closing_apart_from_others
       return if closing_on.blank? || account_id.blank?
 
-      clashing = CreditCardBillingCycle
-        .where(account_id: account_id)
-        .closing_in_month(closing_on)
-        .where.not(id: id)
+      near = (closing_on - MIN_DAYS_APART + 1)..(closing_on + MIN_DAYS_APART - 1)
+      clashing = CreditCardBillingCycle.where(account_id: account_id, closing_on: near).where.not(id: id)
 
-      errors.add(:closing_on, "already has an override for that month") if clashing.exists?
+      errors.add(:closing_on, "is too close to another statement") if clashing.exists?
+    end
+
+    def reschedule_installments
+      return if account.nil? || account.destroyed? || destroyed_by_association
+
+      account.credit_card_billing_cycles.reset
+      account.credit_card_installment_plans.active.each do |plan|
+        plan.account = account
+        plan.reschedule_unpaid_charges!
+      end
     end
 end

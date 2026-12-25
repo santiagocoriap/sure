@@ -28,6 +28,12 @@
       <% end %>
     </header>
 
+    <%# The bottom bar of a phone has no room for these two pages. %>
+    <nav class="flex gap-2 lg:hidden">
+      <%= render DS::Link.new(variant: "outline", icon: "chart-spline", text: t("layouts.application.nav.analytics"), href: analytics_path) %>
+      <%= render DS::Link.new(variant: "outline", icon: "plane", text: t("layouts.application.nav.trips"), href: trips_path) %>
+    </nav>
+
     <%# Period Navigation Tabs %>
     <div class="flex flex-wrap items-center justify-between gap-4">
       <%= render DS::SegmentedControl.new(aria_label: t("reports.index.period_aria", default: "Report period"), class: "max-w-full overflow-x-auto no-scrollbar") do |sc| %>

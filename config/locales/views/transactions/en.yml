@@ -120,6 +120,8 @@ en:
       exclude_description: Excluded transactions will be removed from budgeting calculations and reports.
       activity_type: Activity Type
       activity_type_description: Type of investment activity (Buy, Sell, Dividend, etc.). Auto-detected or set manually.
+      internal_transfer_title: Internal transfer
+      internal_transfer_description: Money that you moved between your own accounts. It does not count as income or expense.
       one_time_title: One-time %{type}
       one_time_description: One-time transactions will be excluded from certain budgeting calculations and reports to help you see what's really important.
       convert_to_trade_title: Convert to Security Trade

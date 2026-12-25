@@ -1,0 +1,24 @@
+<%# locals: (trip:, report:) %>
+<%= link_to trip_path(trip), class: "block bg-container rounded-xl shadow-border-xs overflow-hidden hover:bg-container-hover focus-ring" do %>
+  <span class="flex items-start justify-between gap-3 p-5" style="background-color: color-mix(in oklab, <%= trip_color(trip) %> 12%, transparent)">
+    <span class="flex items-center gap-3 min-w-0">
+      <span class="w-10 h-10 rounded-full flex items-center justify-center bg-container shrink-0" style="color: <%= trip_color(trip) %>"><%= icon trip.icon, color: "current" %></span>
+      <span class="min-w-0">
+        <span class="block font-medium text-primary truncate"><%= trip.name %></span>
+        <span class="block text-xs text-secondary truncate"><%= [ trip.destination.presence, trip_dates(trip) ].compact.join(" · ") %></span>
+      </span>
+    </span>
+    <span class="text-xs font-medium text-primary whitespace-nowrap"><%= trip_countdown(trip) %></span>
+  </span>
+  <span class="block p-5 space-y-3">
+    <span class="flex items-baseline justify-between gap-3">
+      <span class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= analytics_money(report.total, trip.currency) %></span>
+      <span class="text-xs text-secondary tabular-nums privacy-sensitive">
+        <%= trip.spending_limit ? t("trips.of_budget", amount: analytics_money(trip.spending_limit, trip.currency)) : t("trips.per_day", amount: analytics_money(report.cost_per_day, trip.currency)) %>
+      </span>
+    </span>
+    <% if report.used_percent %>
+      <%= render "trips/budget_bar", report: report, trip: trip %>
+    <% end %>
+  </span>
+<% end %>

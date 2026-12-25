@@ -18,12 +18,17 @@ class BalanceSheet::NetWorthSeriesBuilder
         favorable_direction: "up"
       )
 
-      builder.balance_series
+      subtract_scheduled_card_charges(builder.balance_series)
     end
   end
 
   private
     attr_reader :family, :user, :accounts
+
+    # Keeps the line equal to BalanceSheet#net_worth.
+    def subtract_scheduled_card_charges(series)
+      CreditCard::ScheduledCharges.new(historical_accounts.select(&:credit_card?), currency: family.currency).subtract_from(series)
+    end
 
     def historical_accounts
       @historical_accounts ||= begin
@@ -48,7 +53,9 @@ class BalanceSheet::NetWorthSeriesBuilder
     def cache_key(period)
       shares_version = user ? AccountShare.where(user: user).maximum(:updated_at)&.to_i : nil
       key = [
-        "balance_sheet_net_worth_series_historical",
+        "balance_sheet_net_worth_series_with_scheduled_v1",
+        # A future charge becomes a billed one on its date.
+        Date.current.iso8601,
         ExchangeRate::CONVERSION_CACHE_VERSION,
         # A rate stored later can bring back an account the series left out.
         ExchangeRate.updated_at_version,

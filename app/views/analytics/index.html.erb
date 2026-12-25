@@ -1,0 +1,30 @@
+<% query = @filters.to_params %>
+<% content_for :page_header do %>
+  <div class="space-y-4 mb-6">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+        <p class="text-sm text-secondary mt-1"><%= analytics_range_label(@filters.range) %></p>
+      </div>
+      <%= render "analytics/filters", filters: @filters, view: @view %>
+    </header>
+    <%= render DS::SegmentedControl.new(aria_label: t(".views_label"), class: "max-w-full overflow-x-auto no-scrollbar") do |control| %>
+      <% Analytics::VIEWS.each do |view| %>
+        <% control.with_segment(t(".views.#{view}"), active: view == @view, href: analytics_path(query.merge(view: view)), class: "whitespace-nowrap") %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="@container space-y-4 pb-6 lg:pb-12">
+  <% if @data.first_date.nil? %>
+    <div class="bg-container rounded-xl shadow-border-xs">
+      <%= render DS::EmptyState.new(icon: "chart-spline", title: t(".empty_title"), description: t(".empty_description")) %>
+    </div>
+  <% else %>
+    <% if @data.missing_currencies.any? %>
+      <%= render DS::Alert.new(message: t(".missing_rates", currencies: @data.missing_currencies.to_sentence, target: @data.currency), variant: :warning) %>
+    <% end %>
+    <%= render "analytics/#{@view}", data: @data, filters: @filters %>
+  <% end %>
+</div>

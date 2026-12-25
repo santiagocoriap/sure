@@ -6,13 +6,23 @@
     <div class="space-y-2">
       <% if series.trend.present? %>
         <p class="text-primary -space-x-0.5 text-3xl font-medium privacy-sensitive <%= "animate-pulse" if balance_sheet.syncing? %>">
-          <%= series.trend.current.format %>
+          <%= balance_sheet.net_worth_money.format %>
         </p>
         <%= render partial: "shared/trend_change", locals: { trend: series.trend, comparison_label: period.comparison_label } %>
       <% else %>
         <p class="text-sm text-secondary"><%= t(".data_not_available") %></p>
       <% end %>
     </div>
+    <dl class="flex flex-col items-end gap-1 text-sm" data-testid="gross-worth">
+      <div class="flex items-center gap-2">
+        <dt class="text-secondary"><%= t(".gross_worth") %></dt>
+        <dd class="font-medium text-primary tabular-nums privacy-sensitive"><%= balance_sheet.gross_worth_money.format %></dd>
+      </div>
+      <div class="flex items-center gap-2">
+        <dt class="text-secondary"><%= t(".debts") %></dt>
+        <dd class="font-medium text-destructive tabular-nums privacy-sensitive"><%= format_money(-balance_sheet.liabilities.total_money) %></dd>
+      </div>
+    </dl>
   </div>
 
   <% if series.any? %>

@@ -29,4 +29,12 @@ class CreditCardBillingCyclesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to account_path(@account, tab: "installments")
   end
+
+  test "changes the dates of a recorded statement" do
+    cycle = @account.credit_card_billing_cycles.create!(closing_on: Date.new(2026, 2, 20), due_on: Date.new(2026, 3, 5))
+
+    patch credit_card_billing_cycle_path(cycle), params: { credit_card_billing_cycle: { closing_on: "2026-02-22", due_on: "2026-03-09" } }
+
+    assert_equal [ Date.new(2026, 2, 22), Date.new(2026, 3, 9) ], cycle.reload.slice(:closing_on, :due_on).values
+  end
 end

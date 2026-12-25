@@ -1,0 +1,46 @@
+<%# locals: (statement:, account:, open: false) %>
+<%= render DS::Disclosure.new(variant: :card, open: open, data: { testid: "card-statement" }) do |disclosure| %>
+  <% disclosure.with_summary_content do %>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <%= icon "chevron-right", class: "[details[open]>summary_&]:rotate-90 motion-safe:transition-transform motion-safe:duration-150" %>
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-primary">
+            <%= statement.due_on ? t("credit_cards.installments.due_on", date: l(statement.due_on, format: :long)) : t("credit_cards.installments.no_due_date") %>
+          </p>
+          <p class="text-xs text-secondary">
+            <% if statement.closing_on %><%= t("credit_cards.installments.closes_on", date: l(statement.closing_on, format: :long)) %> &middot; <% end %>
+            <%= t("credit_cards.installments.items", count: statement.lines.size) %>
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <% if statement.paid? %>
+          <%= render DS::Pill.new(label: t("credit_cards.installments.paid"), tone: :success, marker: false) %>
+        <% elsif statement.due_on && statement.due_on < Date.current %>
+          <%= render DS::Pill.new(label: t("credit_cards.installments.overdue"), tone: :error, marker: false) %>
+        <% elsif statement.paid_amount.positive? %>
+          <%= render DS::Pill.new(label: t("credit_cards.installments.partly_paid"), tone: :warning, marker: false) %>
+        <% end %>
+        <p class="text-sm font-medium text-primary tabular-nums privacy-sensitive">
+          <%= format_money(Money.new(statement.paid? ? statement.total : statement.unpaid, account.currency)) %>
+        </p>
+      </div>
+    </div>
+  <% end %>
+
+  <ul class="divide-y divide-subdued mt-3">
+    <% statement.lines.each do |line| %>
+      <li class="flex items-center justify-between gap-3 py-2 text-sm">
+        <div class="flex items-center gap-2 min-w-0">
+          <%= icon line.paid? ? "circle-check" : "circle", size: "sm", color: line.paid? ? "success" : "default" %>
+          <%= link_to line.entry.name, entry_path(line.entry), class: "truncate text-primary hover:underline", data: { turbo_frame: "drawer" } %>
+          <span class="text-xs text-secondary shrink-0"><%= l(line.entry.date, format: :short) %></span>
+        </div>
+        <span class="tabular-nums privacy-sensitive shrink-0 <%= line.paid? ? "text-secondary" : "text-primary" %>">
+          <%= format_money(Money.new(line.amount, account.currency)) %>
+        </span>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

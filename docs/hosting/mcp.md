@@ -161,6 +161,15 @@ At the time of writing, `tools/list` includes:
 | `match_transfer` | Match a transaction as a transfer with an existing counterpart, or create the counterpart in a target account (e.g. a manual loan). Supports `dry_run` |
 | `review_transfer` | Confirm or reject a pending auto-matched transfer |
 | `update_budget` | Update budget allocations for a month |
+| `create_account` / `update_account` | Create a manual account of any type, or change its name, notes, balance, card limit and usual card days, and make it active or inactive. Accounts cannot be deleted |
+| `create_transfer` | Record both sides of a move between two of the user's accounts. Idempotent with `idempotency_key` |
+| `get_card_statements` | A credit card's statements with due dates, charges, installments and what is still owed |
+| `set_card_statement` | Record or correct the real closing and due dates of one statement; unpaid installments move with it |
+| `pay_card` | Record a card payment the user already made; the oldest purchases and installments it covers turn paid. Moves no real money |
+| `create_installment_plan` | Record a card purchase paid in installments, one charge for each due date |
+| `bulk_update_transactions` | Set the category, or add and remove tags, on up to 200 transactions |
+| `get_trips` / `create_trip` / `update_trip` | Trips with their budget, plan, tag and real cost |
+| `get_analytics` | The figures of the Analytics page: totals with a fair comparison, forecast, categories, habits, unusual purchases, card debt and data quality |
 | `get_rules` / `get_rule_options` | Transaction rules in readable form (ids resolved to names, latest run; paginated, with a text search), and the condition and action types a rule can use |
 | `preview_rule` | Match count and a sample of matching transactions for a saved rule or an unsaved definition, without changing anything |
 | `create_rule` / `update_rule` | Save a rule definition. Rules are always saved inactive, and changing an active rule's conditions or actions deactivates it. AI-backed actions are not available |

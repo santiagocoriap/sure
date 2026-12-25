@@ -1,0 +1,71 @@
+<%# locals: (data:, filters:) %>
+<% spending = Analytics::Spending.new(data) %>
+<% currency = data.currency %>
+<% colors = AnalyticsHelper::CHART_COLORS %>
+
+<% stack = spending.by_month %>
+<%# Families often give several categories one colour, which a stack cannot tell apart. %>
+<% keys = stack[:keys].zip(AnalyticsHelper::SERIES_COLORS).map { |key, series_color|
+     category = key[:id] == Analytics::Spending::OTHER ? nil : analytics_category(key[:category])
+     { id: key[:id], name: category&.name || t("analytics.other"), color: category ? series_color : colors[:other] } } %>
+<%= render UI::ChartCard.new(
+      title: t("analytics.categories_by_month.title"), hint: t("analytics.categories_by_month.hint"), legend: keys,
+      table: [ [ t("analytics.table.month"), *keys.pluck(:name) ] ] + stack[:rows].map { |row| [ l(row[:month], format: "%B %Y"), *keys.map { |key| analytics_money(row[:values][key[:id]] || 0, currency) } ] }
+    ) do %>
+  <%= analytics_chart(:stack, { keys: keys, total: t("analytics.total"), rows: stack[:rows].map { |row|
+        { label: analytics_month_label(row[:month], stack[:rows]), title: l(row[:month], format: "%B %Y"), values: row[:values],
+          href: analytics_transactions_path(filters, range: analytics_month_range(row[:month], filters), types: [ "expense" ]) } } }, currency: currency, height: "h-80") %>
+<% end %>
+
+<div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+  <% totals = spending.category_totals %>
+  <%= render UI::ChartCard.new(title: t("analytics.categories.title"), hint: t("analytics.categories.hint"), figure: analytics_money(data.spending, currency), class: "@4xl:row-span-2") do %>
+    <% if totals.any? %>
+      <ul class="divide-y divide-subdued">
+        <% totals.each do |row| %>
+          <% category = analytics_category(row.category) %>
+          <li>
+            <%= link_to analytics_transactions_path(filters, category: category, types: [ "expense" ]), class: "flex items-center gap-3 py-2.5 px-2 -mx-2 rounded-md text-sm hover:bg-surface-hover focus-ring" do %>
+              <span class="w-1.5 h-8 rounded-full shrink-0" style="background-color: <%= category.color %>" aria-hidden="true"></span>
+              <span class="min-w-0 grow">
+                <span class="block text-primary truncate"><%= category.name %></span>
+                <span class="block text-xs text-secondary tabular-nums"><%= t("analytics.share_and_count", share: number_to_percentage(row.share, precision: 0), count: row.count) %></span>
+              </span>
+              <% if row.trend.many? %>
+                <span class="hidden @lg:block w-20 shrink-0"><%= analytics_chart(:spark, { values: row.trend, color: category.color }, currency: currency, height: "h-7") %></span>
+              <% end %>
+              <span class="flex flex-col items-end gap-1 shrink-0 min-w-28">
+                <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= analytics_money(row.amount, currency) %></span>
+                <%= analytics_change_pill(row.change, good: :down) %>
+              </span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <%= render "analytics/nothing" %>
+    <% end %>
+  <% end %>
+
+  <% merchants = spending.merchants %>
+  <%= render UI::ChartCard.new(title: t("analytics.merchants.title"), hint: t("analytics.merchants.hint")) do %>
+    <% if merchants.any? %>
+      <%= render "analytics/bar_list", currency: currency, rows: merchants.map { |row|
+            { name: row.name, amount: row.amount, note: t("analytics.times", count: row.count), href: analytics_transactions_path(filters, search: row.name) } } %>
+    <% else %>
+      <%= render "analytics/nothing" %>
+    <% end %>
+  <% end %>
+
+  <% sizes = spending.sizes %>
+  <%= render UI::ChartCard.new(title: t("analytics.sizes.title"), hint: t("analytics.sizes.hint"),
+        table: [ [ t("analytics.table.size"), t("analytics.table.purchases"), t("analytics.table.amount") ] ] + sizes.map { |size| [ analytics_money(size.from, currency), size.count, analytics_money(size.amount, currency) ] }) do %>
+    <% if sizes.any? %>
+      <%= analytics_chart(:bars, sizes.map { |size|
+            range = "#{number_to_human(size.from, format: "%n%u", units: { thousand: "k", million: "M", billion: "B" })}–#{number_to_human(size.to, format: "%n%u", units: { thousand: "k", million: "M", billion: "B" })}"
+            { label: range, value: size.amount.to_f, name: t("analytics.total"), color: colors[:current], gap: 60, note: t("analytics.sizes.note", count: size.count, share: number_to_percentage(size.share, precision: 0)) } }, currency: currency) %>
+    <% else %>
+      <%= render "analytics/nothing" %>
+    <% end %>
+  <% end %>
+</div>

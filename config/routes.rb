@@ -499,6 +499,12 @@ Rails.application.routes.draw do
     get :picker, on: :collection
   end
 
+  resources :analytics, only: :index
+
+  resources :trips do
+    post :tag_transactions, on: :member
+  end
+
   # Hub page fronting budgets + goals under a single "Plan" nav entry.
   resource :plan, only: :show
 
@@ -724,17 +730,16 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :credit_card_payments, only: :create
+
   resources :credit_card_installment_plans, only: %i[create update destroy] do
-    collection do
-      post :pay_due
-    end
     member do
       post :post_next
       delete :unpost_last
     end
   end
 
-  resources :credit_card_billing_cycles, only: %i[create destroy]
+  resources :credit_card_billing_cycles, only: %i[create update destroy]
 
   resources :accountable_sparklines, only: :show, param: :accountable_type
 

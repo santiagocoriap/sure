@@ -1,0 +1,209 @@
+---
+en:
+  analytics:
+    index:
+      title: Analytics
+      views_label: Analytics views
+      views:
+        overview: Overview
+        spending: Spending
+        habits: Habits
+        commitments: Cards & currency
+        quality: Data quality
+      empty_title: No transactions yet
+      empty_description: Add or import transactions to see your analytics.
+      missing_rates: "Amounts in %{currencies} are not counted: there is no exchange rate to %{target}."
+    periods:
+      this_month: This month
+      last_month: Last month
+      last_90_days: Last 90 days
+      this_year: This year
+      last_12_months: Last 12 months
+      all_time: All time
+    filters:
+      currency: Currency
+      dates: Dates
+      from: From
+      to: To
+      apply: Apply
+      search: Search
+      clear: Clear
+      account_ids: Accounts
+      category_ids: Categories
+      tag_ids: Tags
+    change:
+      up: "↑ %{percent}%"
+      down: "↓ %{percent}%"
+      flat: "= 0%"
+    kpis:
+      income:
+        label: Income
+        hint: Money that came in from outside. Transfers between your own accounts are not counted.
+      spending:
+        label: Spending
+        hint: Money that went out to others. Transfers and card payments are not counted.
+      left:
+        label: Left over
+        hint: Income minus spending.
+      savings_rate:
+        label: Savings rate
+        hint: The part of your income that you did not spend.
+      per_day:
+        label: Per day
+        hint: Average spending for each day of the period so far.
+      runway:
+        label: Runway
+        hint: How long the money in your cash and bank accounts lasts at your usual monthly spending. It needs one full month of data.
+    pace:
+      title: Spending pace
+      hint: Your spending added up day by day, next to the period before.
+      current: This period
+      previous: Period before
+      forecast: Forecast
+      forecast_note: "About %{amount} by the end, at today's pace"
+    cash_flow:
+      title: Income and spending
+      hint: What came in and what went out each month. Pale bars are months without all their days.
+      income: Income
+      spending: Spending
+    bridge:
+      title: Where your income went
+      hint: Starts at your income. Each step takes away one category. The last bar is what is left.
+      income: Income
+      other: All other
+      left: Left over
+    moves:
+      title: What changed most
+      hint: Categories that moved the most against the period before. Red is more spending, green is less.
+    categories_by_month:
+      title: Spending by category
+      hint: Your biggest categories, month by month.
+    categories:
+      title: Categories
+      hint: Spending in the period, with the change against the period before. Open one to see its transactions.
+    merchants:
+      title: Top places
+      hint: Where you spent the most. Reference numbers are removed so that visits to one place are added together.
+    sizes:
+      title: Purchase sizes
+      hint: Shows if small purchases or a few big ones make up your spending.
+      note:
+        one: "%{count} purchase · %{share} of spending"
+        other: "%{count} purchases · %{share} of spending"
+    habits:
+      no_spend:
+        label: No-spend days
+        hint: Days in the period without any spending.
+        value:
+          one: "%{count} day"
+          other: "%{count} days"
+      quiet_run:
+        label: Longest quiet run
+        hint: The most days in a row without spending.
+        value:
+          one: "%{count} day"
+          other: "%{count} days"
+      weekend:
+        label: Weekend share
+        hint: The part of your spending on Saturdays and Sundays. An even week gives 29%.
+      usual_purchase:
+        label: Usual purchase
+        hint: Half of your purchases cost less than this and half cost more.
+    calendar:
+      title: Spending calendar
+      hint: Each square is one day. A darker square is a day with more spending.
+      less: Less
+      more: More
+      empty: No spending
+    weekdays:
+      title: By day of the week
+      hint: What each weekday costs on average, days without spending included.
+    month_days:
+      title: By day of the month
+      hint: Average spending on each day of the month. It shows when your month is heavy.
+      day: "Day %{day}"
+    unusual:
+      title: Unusual purchases
+      hint: Purchases far above what their category usually costs.
+      times: "%{times}× usual"
+      none: Nothing unusual in this period.
+    commitments:
+      title: Card debt by due month
+      hint: What you still owe on your cards, in the month you must pay it. Future installments are included.
+      none: You owe nothing on your cards.
+    limits:
+      title: Cards
+      hint: Total debt on each card and how much of its limit is in use.
+      used: "%{percent}% of limit"
+      no_limit: No limit set
+      none: No credit cards.
+    currency_index:
+      title: Spending in two currencies
+      hint: Your first full month is 100. When the lines part, the exchange rate moved, not only your habits.
+    accounts:
+      title: How you pay
+      hint: Spending by the account or card you used.
+    quality:
+      score: Data score
+      score_hint: 100 means that no transaction in the period has an open problem.
+      title: Checks
+      hint: Open problems that make the other views less exact.
+      fix: Review
+      set_dates: Set dates
+      duplicates_title: Possible duplicates
+      duplicates_hint: Transactions with the same account, date, name and amount. They can be right, so check them.
+      cards_title: Cards without dates
+      cards_hint: Sure needs a closing day and a due day to put each purchase in its statement.
+      checks:
+        uncategorized:
+          title: Categories
+          ok: Every transaction has a category.
+          problem:
+            one: "%{count} transaction has no category."
+            other: "%{count} transactions have no category."
+        unconfirmed_transfers:
+          title: Transfers
+          ok: No transfer waits for you.
+          problem:
+            one: "%{count} transfer waits for you to confirm it."
+            other: "%{count} transfers wait for you to confirm them."
+        possible_duplicates:
+          title: Duplicates
+          ok: No duplicates found.
+          problem:
+            one: "%{count} transaction looks like a duplicate."
+            other: "%{count} transactions look like duplicates."
+        missing_rates:
+          title: Exchange rates
+          ok: Every amount has an exchange rate.
+          problem:
+            one: "%{count} currency has no exchange rate."
+            other: "%{count} currencies have no exchange rate."
+        cards_without_dates:
+          title: Card dates
+          ok: Every card has its dates.
+          problem:
+            one: "%{count} card has no due day."
+            other: "%{count} cards have no due day."
+    table:
+      date: Date
+      month: Month
+      day: Day
+      size: From
+      purchases: Purchases
+      amount: Amount
+    total: Total
+    average: Average
+    other: Other
+    months: "%{count} months"
+    no_value: "–"
+    nothing: Nothing in this period.
+    no_comparison: "Your data starts on %{date}, so there is no full earlier period to compare with. Try Last 90 days or a shorter period."
+    partial_month: Not a full month
+    compared_with: "Compared with %{range}"
+    share_and_count:
+      one: "%{share} · %{count} purchase"
+      other: "%{share} · %{count} purchases"
+    times:
+      one: "%{count} time"
+      other: "%{count} times"

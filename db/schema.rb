@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -438,6 +438,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
     t.string "color", default: "#6172F3", null: false
     t.datetime "created_at", null: false
     t.uuid "family_id", null: false
+    t.boolean "internal_transfer", default: false, null: false
     t.datetime "last_used_at"
     t.string "lucide_icon", default: "shapes", null: false
     t.string "name", null: false
@@ -3168,6 +3169,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
     t.check_constraint "amount >= 0::numeric", name: "check_transfer_amount_non_negative"
   end
 
+  create_table "trip_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "amount", precision: 19, scale: 4, null: false
+    t.uuid "category_id"
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.uuid "trip_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id"], name: "index_trip_items_on_category_id"
+    t.index ["trip_id"], name: "index_trip_items_on_trip_id"
+  end
+
+  create_table "trips", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "budget", precision: 19, scale: 4
+    t.datetime "created_at", null: false
+    t.string "currency", null: false
+    t.string "destination"
+    t.date "ends_on", null: false
+    t.uuid "family_id", null: false
+    t.string "icon", default: "plane", null: false
+    t.string "name", null: false
+    t.text "notes"
+    t.date "starts_on", null: false
+    t.uuid "tag_id"
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_trips_on_family_id"
+    t.index ["tag_id"], name: "index_trips_on_tag_id", unique: true
+    t.check_constraint "ends_on >= starts_on", name: "chk_trips_dates_in_order"
+  end
+
   create_table "truelayer_accounts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "account_id"
     t.string "account_kind", default: "account", null: false
@@ -3618,6 +3648,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_130000) do
   add_foreign_key "transactions", "transfers"
   add_foreign_key "transfers", "transactions", column: "inflow_transaction_id", on_delete: :cascade
   add_foreign_key "transfers", "transactions", column: "outflow_transaction_id", on_delete: :cascade
+  add_foreign_key "trip_items", "categories", on_delete: :nullify
+  add_foreign_key "trip_items", "trips", on_delete: :cascade
+  add_foreign_key "trips", "families", on_delete: :cascade
+  add_foreign_key "trips", "tags", on_delete: :nullify
   add_foreign_key "truelayer_accounts", "truelayer_items"
   add_foreign_key "truelayer_items", "families"
   add_foreign_key "up_accounts", "up_items"

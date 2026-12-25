@@ -1,0 +1,50 @@
+<%# locals: (trip:) %>
+<%= styled_form_with model: trip, class: "space-y-4", data: { turbo_frame: "_top" } do |form| %>
+  <% if trip.errors.any? %>
+    <%= render "shared/form_errors", model: trip %>
+  <% end %>
+
+  <%= form.text_field :name, label: t(".name"), placeholder: t(".name_placeholder"), required: true, autofocus: true %>
+  <%= form.text_field :destination, label: t(".destination"), placeholder: t(".destination_placeholder") %>
+  <div class="grid grid-cols-2 gap-3">
+    <%= form.date_field :starts_on, label: t(".starts_on"), required: true %>
+    <%= form.date_field :ends_on, label: t(".ends_on"), required: true %>
+  </div>
+  <%= form.money_field :budget, label: t(".budget"), placeholder: t(".budget_placeholder") %>
+
+  <fieldset>
+    <legend class="text-xs text-secondary mb-2"><%= t(".icon") %></legend>
+    <div class="flex flex-wrap gap-2">
+      <% Trip::ICONS.each do |name| %>
+        <label class="cursor-pointer">
+          <%= form.radio_button :icon, name, class: "peer sr-only", "aria-label": name.tr("-0-9", " ").strip %>
+          <span class="w-9 h-9 rounded-full flex items-center justify-center shadow-border-xs text-secondary peer-checked:bg-inverse peer-checked:text-inverse"><%= icon name, color: "current" %></span>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <%= form.collection_select :tag_id, Current.family.tags.alphabetically, :id, :name, { include_blank: t(".tag_blank"), label: t(".tag") } %>
+
+  <%= render DS::Disclosure.new(title: t(".plan"), open: trip.items.any?(&:persisted?)) do %>
+    <div class="space-y-3 pt-3">
+      <p class="text-xs text-secondary"><%= t(".plan_hint") %></p>
+      <% categories = Current.family.categories.alphabetically.to_a %>
+      <%= form.fields_for :items do |item| %>
+        <div class="grid grid-cols-3 gap-2 items-end">
+          <%= item.text_field :name, label: t(".item_name"), placeholder: t(".item_placeholder") %>
+          <%= item.number_field :amount, label: t(".item_amount"), min: 0, step: 0.01 %>
+          <%= item.collection_select :category_id, categories, :id, :name, { include_blank: t(".item_no_category"), label: t(".item_category") } %>
+          <% if item.object.persisted? %>
+            <label class="col-span-3 flex items-center gap-2 text-xs text-secondary">
+              <%= item.check_box :_destroy, class: "checkbox checkbox--light" %> <%= t(".remove_item") %>
+            </label>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= form.text_area :notes, label: t(".notes"), rows: 2 %>
+  <%= form.submit t(trip.persisted? ? ".save" : ".create") %>
+<% end %>

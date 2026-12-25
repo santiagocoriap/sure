@@ -11,6 +11,7 @@ en:
         title: What's new
         done: Got it
       nav:
+        analytics: Analytics
         assistant: Assistant
         bills: Bills
         budgets: Budgets
@@ -18,6 +19,7 @@ en:
         plan: Plan
         portfolio: Portfolio
         reports: Reports
+        trips: Trips
         goals: Goals
         transactions: Transactions
     auth:

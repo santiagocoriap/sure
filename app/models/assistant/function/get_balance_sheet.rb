@@ -72,6 +72,7 @@ class Assistant::Function::GetBalanceSheet < Assistant::Function
         current: balance_sheet.net_worth_money.format,
         **historical_data(period, interval)
       },
+      gross_worth: { current: balance_sheet.gross_worth_money.format },
       assets: {
         current: balance_sheet.assets.total_money.format,
         **historical_data(period, interval, classification: "asset")
@@ -142,9 +143,18 @@ class Assistant::Function::GetBalanceSheet < Assistant::Function
           interval: interval
         )
 
-        { monthly_history: to_ai_time_series(builder.balance_series) }
+        { monthly_history: to_ai_time_series(with_scheduled_card_charges(builder.balance_series, scope, classification)) }
           .merge(left_out_currencies(builder.missing_currencies, key: :history_missing_exchange_rates, figures: "monthly_history values"))
       end
+    end
+
+    # Installments a card has yet to bill are debt, as in the current totals.
+    def with_scheduled_card_charges(series, scope, classification)
+      return series if classification == "asset"
+
+      cards = scope.where(accountable_type: "CreditCard").to_a
+      CreditCard::ScheduledCharges.new(cards, currency: family.currency)
+                                  .subtract_from(series, debt_line: classification == "liability")
     end
 
     def insights_data

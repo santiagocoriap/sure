@@ -1,0 +1,21 @@
+<%# locals: (rows:, currency:) %>
+<%# rows: { name:, amount:, note:, color:, href:, aside: }. Each bar is measured against the largest row. %>
+<% largest = rows.map { |row| row[:amount].abs }.max.to_f %>
+<ul class="space-y-1">
+  <% rows.each do |row| %>
+    <li>
+      <%= content_tag(row[:href] ? :a : :div, href: row[:href], class: class_names("block rounded-md px-2 py-1.5 -mx-2", "hover:bg-surface-hover focus-ring": row[:href])) do %>
+        <div class="flex items-baseline justify-between gap-3 text-sm">
+          <span class="text-primary truncate"><%= row[:name] %></span>
+          <span class="flex items-baseline gap-2 shrink-0">
+            <% if row[:note] %><span class="text-xs text-secondary tabular-nums"><%= row[:note] %></span><% end %>
+            <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= analytics_money(row[:amount], currency) %></span>
+          </span>
+        </div>
+        <div class="h-1.5 mt-1.5 rounded-full bg-surface-inset overflow-hidden" aria-hidden="true">
+          <div class="h-full rounded-full" style="width: <%= largest.positive? ? (row[:amount].abs / largest * 100).to_f.round(1) : 0 %>%; background-color: <%= row[:color] || AnalyticsHelper::CHART_COLORS[:current] %>"></div>
+        </div>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

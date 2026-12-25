@@ -5,3 +5,5 @@ en:
       success: Statement dates saved
     destroy:
       success: Statement dates removed
+    update:
+      success: Statement dates saved

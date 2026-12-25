@@ -1,6 +1,12 @@
 module ApplicationHelper
   include Pagy::Frontend
 
+  # What utils/format_currency needs to write amounts as Money#format does.
+  def currency_format_values(currency)
+    options = Money.new(0, currency).format_options
+    { symbol: options[:unit], format: options[:format], delimiter: options[:delimiter], separator: options[:separator], precision: options[:precision] }
+  end
+
   # Whether an AI feature (a key in Ai::Routes::MATRIX) can run for the current family and user,
   # so a view shows its AI affordance only then.
   def ai_feature_available?(feature)

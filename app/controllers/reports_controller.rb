@@ -517,10 +517,27 @@ class ReportsController < ApplicationController
       end
     end
 
+    # Whole months are compared with whole months, and the year to date with the
+    # same dates a year earlier. A period still running is compared with the
+    # same number of days, or an unfinished month would always look smaller.
     def build_previous_period
-      duration = (@end_date - @start_date).to_i
-      previous_end = @start_date - 1.day
-      previous_start = previous_end - duration.days
+      previous_start = if @period_type == :ytd
+        @start_date << 12
+      elsif @start_date.day == 1 && @end_date == @end_date.end_of_month
+        @start_date << ((@end_date.year * 12 + @end_date.month) - (@start_date.year * 12 + @start_date.month) + 1)
+      else
+        @start_date - ((@end_date - @start_date).to_i + 1)
+      end
+
+      running = Date.current.between?(@start_date, @end_date - 1)
+      previous_end = if running
+        previous_start + (Date.current - @start_date).to_i
+      elsif @period_type == :ytd
+        @end_date << 12
+      else
+        @start_date - 1
+      end
+      previous_end = [ previous_end, @start_date - 1 ].min
 
       Period.custom(start_date: previous_start, end_date: previous_end)
     end
@@ -560,7 +577,7 @@ class ReportsController < ApplicationController
     end
 
     def calculate_percentage_change(previous_value, current_value)
-      return 0 if previous_value.zero?
+      return if previous_value.zero?
 
       ((current_value - previous_value) / previous_value * 100).round(1)
     end
@@ -572,7 +589,7 @@ class ReportsController < ApplicationController
       # Read only: bootstrapping the budget here would change the data
       # report_body_version is drawn from, leaving every new build stale.
       budget = Budget.find_existing(Current.family, start_date: @start_date.beginning_of_month.to_date, user: Current.user)
-      return 0 if budget.nil? || budget.allocated_spending.zero?
+      return if budget.nil? || budget.allocated_spending.zero?
 
       (budget.actual_spending / budget.allocated_spending * 100).round(1)
     rescue StandardError

@@ -1,0 +1,28 @@
+<% content_for :page_header do %>
+  <header class="flex items-center justify-between gap-3 mb-6">
+    <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+    <% unless Current.user.guest? %>
+      <%= render DS::Link.new(variant: "primary", icon: "plus", text: t(".new"), href: new_trip_path, frame: :modal) %>
+    <% end %>
+  </header>
+<% end %>
+
+<div class="@container space-y-8 pb-6 lg:pb-12">
+  <% if @reports.empty? %>
+    <div class="bg-container rounded-xl shadow-border-xs">
+      <%= render DS::EmptyState.new(icon: "plane", title: t(".empty_title"), description: t(".empty_description")) %>
+    </div>
+  <% end %>
+
+  <% %i[current upcoming past].each do |status| %>
+    <% next if @groups[status].blank? %>
+    <section class="space-y-3">
+      <h2 class="text-sm font-medium text-secondary"><%= t("trips.status.#{status}") %></h2>
+      <div class="grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-3 gap-4">
+        <% @groups[status].each do |trip| %>
+          <%= render "trips/card", trip: trip, report: @reports[trip] %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

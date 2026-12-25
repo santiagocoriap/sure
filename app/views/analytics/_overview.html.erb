@@ -1,0 +1,90 @@
+<%# locals: (data:, filters:) %>
+<% overview = Analytics::Overview.new(data, user: Current.user) %>
+<% currency = data.currency %>
+<% colors = AnalyticsHelper::CHART_COLORS %>
+<% comparison = data.previous && t("analytics.compared_with", range: analytics_range_label(filters.comparison)) %>
+
+<section class="grid grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-6 gap-3">
+  <% overview.kpis.each do |kpi| %>
+    <%= render "analytics/kpi",
+          label: t("analytics.kpis.#{kpi.key}.label"), hint: t("analytics.kpis.#{kpi.key}.hint"),
+          value: analytics_kpi_value(kpi, currency), change: kpi.change, good: kpi.good, trend: kpi.trend,
+          color: { income: colors[:income], spending: colors[:spending] }.fetch(kpi.key, colors[:current]),
+          currency: currency, change_title: comparison %>
+  <% end %>
+</section>
+
+<div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+  <% pace = overview.pace %>
+  <% pace_names = { current: t("analytics.pace.current"), previous: t("analytics.pace.previous"), forecast: t("analytics.pace.forecast") } %>
+  <% legend = [ { name: pace_names[:current], color: colors[:current] } ] %>
+  <% legend << { name: pace_names[:previous], color: colors[:previous] } if pace[:previous].any? %>
+  <% legend << { name: pace_names[:forecast], color: colors[:current], dashed: true } if pace[:forecast].any? %>
+  <% day_label = ->(index) { l(filters.full_range.begin + index, format: :short) } %>
+  <%= render UI::ChartCard.new(
+        title: t("analytics.pace.title"), hint: t("analytics.pace.hint"),
+        figure: analytics_money(data.spending, currency),
+        note: (t("analytics.pace.forecast_note", amount: analytics_money(overview.forecast_total, currency)) if overview.forecast_total),
+        legend: legend.many? ? legend : [],
+        table: [ [ t("analytics.table.date"), *legend.map { |item| item[:name] } ] ] + pace[:current].each_with_index.map { |value, index|
+          [ day_label.(index), analytics_money(value, currency), (analytics_money(pace[:previous][index], currency) if pace[:previous][index]) ].compact }
+      ) do %>
+    <%= analytics_chart(:pace, { labels: Array.new(pace[:days], &day_label), current: pace[:current], previous: pace[:previous], forecast: pace[:forecast], names: pace_names, colors: colors.slice(:current, :previous) }, currency: currency) %>
+  <% end %>
+
+  <% flow = overview.cash_flow %>
+  <% series = %i[income spending].map { |key| { key: key, name: t("analytics.cash_flow.#{key}"), color: colors[key] } } %>
+  <%= render UI::ChartCard.new(
+        title: t("analytics.cash_flow.title"), hint: t("analytics.cash_flow.hint"), legend: series,
+        table: [ [ t("analytics.table.month"), *series.pluck(:name) ] ] + flow.map { |row| [ l(row[:month], format: "%B %Y"), analytics_money(row[:income], currency), analytics_money(row[:spending], currency) ] }
+      ) do %>
+    <%= analytics_chart(:groups, { series: series, rows: flow.map { |row|
+          { label: analytics_month_label(row[:month], flow), title: l(row[:month], format: "%B %Y"), faded: row[:partial], note: (t("analytics.partial_month") if row[:partial]),
+            values: { income: row[:income].to_f, spending: row[:spending].to_f }, href: analytics_transactions_path(filters, range: analytics_month_range(row[:month], filters)) } } }, currency: currency, height: "h-72") %>
+  <% end %>
+
+  <%= render UI::ChartCard.new(title: t("analytics.bridge.title"), hint: t("analytics.bridge.hint"), class: "@4xl:col-span-2") do %>
+    <% if data.current.any? %>
+      <% steps = overview.bridge.map { |step|
+           category = analytics_category(step.category) if step.kind == :category
+           { label: category&.name || t("analytics.bridge.#{step.kind}"), value: step.value.to_f, total: step.kind.in?([ :income, :left ]),
+             color: category&.color || { income: colors[:income], left: colors[:current] }.fetch(step.kind, colors[:other]),
+             href: (analytics_transactions_path(filters, category: category, types: [ "expense" ]) if category) } } %>
+      <%= analytics_chart(:bridge, steps, currency: currency, height: "h-72") %>
+    <% else %>
+      <%= render "analytics/nothing" %>
+    <% end %>
+  <% end %>
+
+  <%# Nothing comes before "all time", so there is no change to show. %>
+  <% unless filters.period_key == "all_time" %>
+    <%= render UI::ChartCard.new(title: t("analytics.moves.title"), hint: t("analytics.moves.hint"), note: comparison, class: "@4xl:col-span-2") do %>
+      <% moves = overview.moves %>
+      <% if moves.any? %>
+        <% largest = moves.map { |move| move.difference.abs }.max.to_f %>
+        <ul class="space-y-1">
+          <% moves.each do |move| %>
+            <% category = analytics_category(move.category) %>
+            <% up = move.difference.positive? %>
+            <li>
+              <%= link_to analytics_transactions_path(filters, category: category, types: [ "expense" ]), class: "grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-3 rounded-md px-2 py-1.5 -mx-2 text-sm hover:bg-surface-hover focus-ring" do %>
+                <span class="text-primary truncate"><%= category.name %></span>
+                <span class="grid grid-cols-2" aria-hidden="true">
+                  <span class="flex justify-end border-r border-secondary">
+                    <% unless up %><span class="h-3 rounded-l-sm bg-success" style="width: <%= (move.difference.abs / largest * 100).to_f.round(1) %>%"></span><% end %>
+                  </span>
+                  <span>
+                    <% if up %><span class="block h-3 rounded-r-sm bg-destructive" style="width: <%= (move.difference / largest * 100).to_f.round(1) %>%"></span><% end %>
+                  </span>
+                </span>
+                <span class="font-medium text-primary tabular-nums privacy-sensitive text-right min-w-24"><%= "+" if up %><%= analytics_money(move.difference, currency) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <%= render "analytics/nothing", text: (data.previous.nil? && data.first_date ? t("analytics.no_comparison", date: l(data.first_date, format: :long)) : t("analytics.nothing")) %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

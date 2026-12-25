@@ -1,5 +1,5 @@
 class Transaction < ApplicationRecord
-  include Entryable, Transferable, Ruleable, Splittable
+  include Entryable, Transferable, Ruleable, Splittable, InternalTransferable
 
   belongs_to :category, optional: true
   belongs_to :merchant, optional: true
@@ -412,6 +412,8 @@ class Transaction < ApplicationRecord
       connection.clear_query_cache
 
       next 0 if updated_ids.empty?
+
+      follow_internal_transfer_categories!(where(id: updated_ids)) if category_id
 
       yield updated_ids if block_given?
 

@@ -690,7 +690,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
   test "a blank period is this month's report, so the plain page can be served from it" do
     budget = Budget.find_or_bootstrap(@family, start_date: Date.current.beginning_of_month)
     budget.budget_categories.find_or_initialize_by(category: @family.categories.expenses.first)
-          .update!(budgeted_spending: Money.new(50000, @family.currency))
+          .update!(budgeted_spending: 500)
 
     with_memory_cache do
       get reports_path(period_type: "")
@@ -826,6 +826,22 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_nil flash[:alert]
     assert_includes @response.body, I18n.t("reports.index.period_label.all_time",
       start: I18n.l(Date.current.beginning_of_month, format: :short_month_year), end: I18n.l(Date.current, format: :short_month_year))
+  end
+
+  test "a running month is compared with the same days of the month before" do
+    travel_to Date.new(2026, 5, 10) do
+      get reports_path(period_type: :monthly)
+
+      assert_equal Date.new(2026, 4, 1)..Date.new(2026, 4, 10), @controller.instance_variable_get(:@previous_period).date_range
+    end
+  end
+
+  test "a finished month is compared with the whole month before" do
+    travel_to Date.new(2026, 5, 10) do
+      get reports_path(period_type: :monthly, start_date: "2026-03-01", end_date: "2026-03-31")
+
+      assert_equal Date.new(2026, 2, 1)..Date.new(2026, 2, 28), @controller.instance_variable_get(:@previous_period).date_range
+    end
   end
 
   test "all time has no previous period to compare with" do
@@ -975,14 +991,14 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "index shows nothing used when this month has no budget" do
+  test "index says there is no budget when this month has none" do
     @family.budgets.destroy_all
 
     get reports_path(period_type: :monthly)
 
     assert_response :ok
-    assert_select "p", text: "0%"
-    assert_select "p", text: I18n.t("reports.summary.of_budget_used")
+    assert_select "p", text: I18n.t("reports.summary.no_budget_data")
+    assert_select "p", text: I18n.t("reports.summary.of_budget_used"), count: 0
   end
 
   # Opening Reports must not change the data its cache version is drawn from:

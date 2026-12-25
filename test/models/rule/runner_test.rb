@@ -560,7 +560,9 @@ class Rule::RunnerTest < ActiveSupport::TestCase
     ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { run_active_rules }
 
     assert_equal @groceries, @whole_foods.reload.category
-    assert_operator category_queries.size, :<=, 5, category_queries.join("\n")
+    # One for each rule, and one when the transaction saves: it reads whether
+    # its category holds internal transfers.
+    assert_operator category_queries.size, :<=, 6, category_queries.join("\n")
   end
 
   test "raises LockBusy while another run holds the family lock" do

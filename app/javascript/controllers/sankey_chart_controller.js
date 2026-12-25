@@ -12,6 +12,7 @@ import {
   isNavigableCategoryNode,
 } from "utils/transactions_filter_url";
 import SettledResize from "utils/settled_resize";
+import { formatCurrency } from "utils/format_currency";
 
 // Connects to data-controller="sankey-chart"
 export default class extends Controller {
@@ -21,7 +22,7 @@ export default class extends Controller {
     data: Object,
     nodeWidth: { type: Number, default: 15 },
     nodePadding: { type: Number, default: 20 },
-    currencySymbol: { type: String, default: "$" },
+    currency: Object,
     startDate: String,
     endDate: String,
   };
@@ -764,13 +765,6 @@ export default class extends Controller {
   }
 
   #formatCurrency(value) {
-    const formatted = Number.parseFloat(value).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    // Symbols written with letters (Lei, kr, CHF, Bs.) need a space before the
-    // number; "$" and "€" stay attached.
-    const space = /[\p{L}.]$/u.test(this.currencySymbolValue) ? "\u00a0" : "";
-    return this.currencySymbolValue + space + formatted;
+    return formatCurrency(Number.parseFloat(value), this.currencyValue);
   }
 }

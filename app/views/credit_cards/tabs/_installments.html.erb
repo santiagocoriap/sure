@@ -1,39 +1,82 @@
-<%# locals: (account:, plans:, budget:, payment_accounts: [], billing_cycles: []) %>
+<%# locals: (account:, plans:, budget:, payment_accounts: []) %>
 <% card = account.accountable %>
 <% active_plans = plans.select(&:active?) %>
-<% monthly_burden = active_plans.sum(&:monthly_amount) %>
-<% remaining_liability = active_plans.sum(&:remaining_amount) %>
-<% paid_to_date = active_plans.sum(&:paid_amount) %>
 <% utilization = card.estimated_utilization_percent %>
 <% can_manage = account.permission_for(Current.user).in?([ :owner, :full_control ]) %>
-<% due_count = active_plans.sum(&:installments_due_through) %>
-<% due_amount = active_plans.sum(&:amount_due_through) %>
+<% allocation = CreditCard::PaymentAllocation.new(account) %>
+<% unpaid = allocation.unpaid_statements %>
+<% paid = allocation.paid_statements %>
+<%# Read from the charges, because an imported installment has no plan. %>
+<% installments = unpaid.flat_map(&:lines).select { |line| line.installment? && !line.paid? } %>
+<% next_installments = unpaid.first ? unpaid.first.lines & installments : [] %>
+<% finished_plans = plans - active_plans %>
 
 <div class="space-y-4">
-  <% if can_manage && due_count.positive? %>
-    <div class="bg-container rounded-xl shadow-border-xs p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div>
-        <p class="text-sm font-medium text-primary"><%= t("credit_cards.installments.due_this_month") %></p>
-        <p class="text-xs text-secondary"><%= t("credit_cards.installments.due_this_month_description", count: due_count) %></p>
-      </div>
-      <%= button_to pay_due_credit_card_installment_plans_path,
-                    params: { credit_card_installment_plan: { account_id: account.id } },
-                    class: "flex items-center gap-2 rounded-lg bg-primary text-inverse px-3 py-2 text-sm font-medium" do %>
-        <%= t("credit_cards.installments.pay_due", amount: format_money(Money.new(due_amount, account.currency))) %>
-      <% end %>
+  <section class="space-y-3">
+    <div class="flex items-center justify-between gap-3">
+      <h3 class="text-sm font-medium text-primary"><%= t("credit_cards.installments.to_pay") %></h3>
+      <p class="text-sm text-secondary">
+        <%= t("credit_cards.installments.total_debt") %>
+        <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= format_money(Money.new(allocation.total_debt, account.currency)) %></span>
+      </p>
     </div>
-  <% end %>
+
+    <% if unpaid.any? %>
+      <% if can_manage %>
+        <%= styled_form_with url: credit_card_payments_path, scope: :credit_card_payment, class: "bg-container rounded-xl shadow-border-xs p-4 space-y-3" do |form| %>
+          <p class="text-xs text-secondary"><%= t("credit_cards.installments.pay_description") %></p>
+          <%= form.hidden_field :account_id, value: account.id %>
+          <%= form.hidden_field :idempotency_key, value: SecureRandom.uuid %>
+          <div class="grid grid-cols-1 lg:grid-cols-4 gap-3 lg:items-end">
+            <%= form.number_field :amount, label: t("credit_cards.installments.form.amount", currency: account.currency), value: unpaid.first.unpaid.round(2), min: 0.01, step: 0.01, required: true %>
+            <%= form.date_field :date, label: t("credit_cards.installments.form.paid_on"), value: Date.current, required: true %>
+            <%= form.collection_select :source_account_id, payment_accounts, :id, :name,
+                  { include_blank: t("credit_cards.installments.form.no_payment_account"), label: t("credit_cards.installments.form.payment_account") } %>
+            <%= form.submit t("credit_cards.installments.pay_card") %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <% unpaid.each_with_index do |statement, index| %>
+        <%= render "credit_cards/tabs/statement", statement: statement, account: account, open: index.zero? %>
+      <% end %>
+    <% else %>
+      <div class="bg-container rounded-xl shadow-border-xs p-4 flex items-center gap-2">
+        <%= icon "circle-check", color: "success" %>
+        <p class="text-sm text-primary"><%= t("credit_cards.installments.all_paid") %></p>
+      </div>
+    <% end %>
+
+    <% if paid.any? || finished_plans.any? %>
+      <%= render DS::Disclosure.new(title: t("credit_cards.installments.already_paid"), align: :left, data: { testid: "card-paid" }) do %>
+        <div class="space-y-2">
+          <% paid.each do |statement| %>
+            <%= render "credit_cards/tabs/statement", statement: statement, account: account %>
+          <% end %>
+          <% finished_plans.each do |plan| %>
+            <div class="bg-container rounded-xl shadow-border-xs p-4 flex items-center justify-between gap-3 text-sm">
+              <span class="text-primary truncate"><%= plan.name %></span>
+              <span class="text-secondary shrink-0">
+                <%= t("credit_cards.installments.plan_progress", paid: plan.paid_installments, total: plan.installments_count) %>
+                &middot; <span class="tabular-nums privacy-sensitive"><%= format_money(plan.total_amount_money) %></span>
+              </span>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
     <div class="bg-container rounded-xl shadow-border-xs p-4">
       <p class="text-xs text-secondary"><%= t("credit_cards.installments.monthly_burden") %></p>
-      <p class="text-xl font-semibold privacy-sensitive"><%= format_money(Money.new(monthly_burden, account.currency)) %></p>
-      <p class="text-xs text-secondary"><%= t("credit_cards.installments.active_plans", count: active_plans.count) %></p>
+      <p class="text-xl font-semibold privacy-sensitive"><%= format_money(Money.new(next_installments.sum(&:unpaid), account.currency)) %></p>
+      <p class="text-xs text-secondary"><%= t("credit_cards.installments.installment_count", count: next_installments.size) %></p>
     </div>
     <div class="bg-container rounded-xl shadow-border-xs p-4">
       <p class="text-xs text-secondary"><%= t("credit_cards.installments.remaining_liability") %></p>
-      <p class="text-xl font-semibold privacy-sensitive"><%= format_money(Money.new(remaining_liability, account.currency)) %></p>
-      <p class="text-xs text-secondary"><%= t("credit_cards.installments.still_to_pay") %></p>
+      <p class="text-xl font-semibold privacy-sensitive"><%= format_money(Money.new(installments.sum(&:unpaid), account.currency)) %></p>
+      <p class="text-xs text-secondary"><%= t("credit_cards.installments.installment_count", count: installments.size) %></p>
     </div>
     <div class="bg-container rounded-xl shadow-border-xs p-4">
       <p class="text-xs text-secondary"><%= t("credit_cards.installments.budgeted_this_month") %></p>
@@ -84,30 +127,39 @@
       <p class="text-sm font-medium text-primary"><%= t("credit_cards.installments.statement_dates") %></p>
       <p class="text-xs text-secondary mb-3"><%= t("credit_cards.installments.statement_dates_description") %></p>
 
-      <% if billing_cycles.any? %>
-        <div class="divide-y divide-subdued mb-3">
-          <% billing_cycles.each do |cycle| %>
-            <div class="flex items-center justify-between py-2 text-sm">
-              <span class="text-primary">
-                <%= t("credit_cards.installments.cycle_row",
-                      closing: l(cycle.closing_on, format: :short), due: l(cycle.due_on, format: :short)) %>
-              </span>
-              <%= button_to t("credit_cards.installments.delete"),
-                            credit_card_billing_cycle_path(cycle),
-                            method: :delete,
-                            class: "text-sm font-medium text-destructive" %>
+      <% upcoming = card.statement_schedule.due_between(Date.current - 31, Date.current >> 5) %>
+      <div class="divide-y divide-subdued">
+        <% upcoming.each do |statement| %>
+          <%= styled_form_with url: statement.confirmed? ? credit_card_billing_cycle_path(statement.cycle) : credit_card_billing_cycles_path,
+                method: statement.confirmed? ? :patch : :post,
+                scope: :credit_card_billing_cycle,
+                class: "grid grid-cols-2 lg:grid-cols-4 gap-3 items-center py-3" do |form| %>
+            <%= form.hidden_field :account_id, value: account.id %>
+            <%= form.date_field :closing_on, label: t("credit_cards.installments.form.closing_on"), value: statement.closing_on, required: true, id: nil %>
+            <%= form.date_field :due_on, label: t("credit_cards.installments.form.due_on"), value: statement.due_on, required: true, id: nil %>
+            <div>
+              <%= render DS::Pill.new(
+                    label: t(statement.confirmed? ? "credit_cards.installments.date_confirmed" : "credit_cards.installments.date_estimated"),
+                    tone: statement.confirmed? ? :success : :neutral, marker: false) %>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+              <% if statement.confirmed? %>
+                <%= render DS::Link.new(text: t("credit_cards.installments.use_usual_dates"), variant: :ghost,
+                      href: credit_card_billing_cycle_path(statement.cycle), data: { turbo_method: :delete }) %>
+              <% end %>
+              <%= render DS::Button.new(text: t("credit_cards.installments.form.save_dates"), variant: :outline, type: "submit") %>
             </div>
           <% end %>
-        </div>
-      <% end %>
+        <% end %>
+      </div>
 
-      <%= styled_form_with url: credit_card_billing_cycles_path, scope: :credit_card_billing_cycle, class: "grid grid-cols-1 lg:grid-cols-3 gap-3 lg:items-end" do |form| %>
-        <%= form.hidden_field :account_id, value: account.id %>
-        <%= form.date_field :closing_on, label: t("credit_cards.installments.form.closing_on"), required: true %>
-        <%= form.date_field :due_on, label: t("credit_cards.installments.form.due_on"), required: true %>
-        <div class="flex justify-end">
+      <%= render DS::Disclosure.new(title: t("credit_cards.installments.add_statement"), align: :left) do %>
+        <%= styled_form_with url: credit_card_billing_cycles_path, scope: :credit_card_billing_cycle, class: "grid grid-cols-1 lg:grid-cols-3 gap-3 lg:items-end" do |form| %>
+          <%= form.hidden_field :account_id, value: account.id %>
+          <%= form.date_field :closing_on, label: t("credit_cards.installments.form.closing_on"), required: true %>
+          <%= form.date_field :due_on, label: t("credit_cards.installments.form.due_on"), required: true %>
           <%= form.submit t("credit_cards.installments.form.add_cycle") %>
-        </div>
+        <% end %>
       <% end %>
     </div>
   <% end %>
@@ -146,9 +198,9 @@
     </div>
 
     <div class="bg-container rounded-lg shadow-border-xs">
-      <% if plans.any? %>
+      <% if active_plans.any? %>
         <div class="divide-y divide-subdued">
-          <% plans.each do |plan| %>
+          <% active_plans.each do |plan| %>
             <div class="p-4">
               <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div class="min-w-0">

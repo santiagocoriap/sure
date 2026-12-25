@@ -1,0 +1,132 @@
+<% currency = @trip.currency %>
+<% money = ->(amount) { analytics_money(amount, currency) } %>
+<div class="@container space-y-4 pb-6 lg:pb-12">
+  <section class="rounded-xl shadow-border-xs bg-container overflow-hidden">
+    <div class="p-5 lg:p-8 space-y-6" style="background: linear-gradient(120deg, color-mix(in oklab, <%= trip_color(@trip) %> 22%, transparent), transparent 75%)">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-4 min-w-0">
+          <span class="w-12 h-12 rounded-full flex items-center justify-center bg-container shadow-border-xs shrink-0" style="color: <%= trip_color(@trip) %>"><%= icon @trip.icon, size: "lg", color: "current" %></span>
+          <div class="min-w-0">
+            <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= @trip.name %></h1>
+            <p class="text-sm text-secondary"><%= [ @trip.destination.presence, trip_dates(@trip), trip_countdown(@trip) ].compact.join(" · ") %></p>
+          </div>
+        </div>
+        <% unless Current.user.guest? %>
+          <%= render DS::Menu.new do |menu| %>
+            <% menu.with_item(variant: "link", text: t(".edit"), icon: "pencil", href: edit_trip_path(@trip), data: { turbo_frame: :modal }) %>
+            <% menu.with_item(variant: "button", text: t(".delete"), icon: "trash-2", href: trip_path(@trip), method: :delete, destructive: true, confirm: CustomConfirm.for_resource_deletion(@trip.name)) %>
+          <% end %>
+        <% end %>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+          <p class="text-3xl font-medium text-primary tabular-nums privacy-sensitive"><%= money.(@report.total) %></p>
+          <% if @report.remaining %>
+            <p class="text-sm <%= @report.over_budget? ? "text-destructive" : "text-secondary" %> tabular-nums privacy-sensitive">
+              <%= t(@report.over_budget? ? ".over" : ".left", amount: money.(@report.remaining.abs), budget: money.(@trip.spending_limit)) %>
+            </p>
+          <% end %>
+        </div>
+        <% if @report.used_percent %><%= render "trips/budget_bar", report: @report, trip: @trip %><% end %>
+      </div>
+    </div>
+  </section>
+
+  <% if @report.missing_currencies.any? %>
+    <%= render DS::Alert.new(message: t("analytics.index.missing_rates", currencies: @report.missing_currencies.to_sentence, target: currency), variant: :warning) %>
+  <% end %>
+  <% if @trip.tag %>
+    <p class="text-sm text-secondary"><%= t(".how_it_works", tag: @trip.tag.name) %></p>
+  <% else %>
+    <%= render DS::Alert.new(message: t(".no_tag"), variant: :warning) %>
+  <% end %>
+
+  <section class="grid grid-cols-2 @3xl:grid-cols-4 gap-3">
+    <% phases = @report.by_phase %>
+    <% {
+         cost_per_day: money.(@report.cost_per_day),
+         on_trip_per_day: @report.on_trip_per_day ? money.(@report.on_trip_per_day) : t("analytics.no_value"),
+         booked_before: money.(phases[:before]),
+         **(@report.left_per_day ? { left_per_day: money.(@report.left_per_day) } : { still_to_pay: money.(@report.still_to_pay) })
+       }.each do |key, value| %>
+      <%= render "analytics/kpi", label: t(".kpis.#{key}.label"), hint: t(".kpis.#{key}.hint"), value: value, currency: currency %>
+    <% end %>
+  </section>
+
+  <% if @report.rows.any? %>
+    <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+      <%= render UI::ChartCard.new(title: t(".daily.title"), hint: t(".daily.hint"), class: "@4xl:col-span-2",
+            table: [ [ t("analytics.table.date"), t("analytics.table.amount") ] ] + @report.daily.map { |day| [ l(day.date, format: :short), money.(day.amount) ] }) do %>
+        <%= analytics_chart(:bars, @report.daily.map { |day| { label: l(day.date, format: :short), title: l(day.date, format: "%A, %-d %B"), value: day.amount.to_f, name: t("analytics.total"), color: trip_color(@trip), gap: 48 } }, currency: currency, height: "h-56") %>
+      <% end %>
+
+      <%= render UI::ChartCard.new(title: t(".categories.title"), hint: t(".categories.hint")) do %>
+        <%= render "analytics/bar_list", currency: currency, rows: @report.by_category.map { |row|
+              category = analytics_category(row.category)
+              { name: category.name, amount: row.amount, color: category.color, note: row.planned ? t(".categories.planned", amount: money.(row.planned)) : number_to_percentage(row.share, precision: 0) } } %>
+      <% end %>
+
+      <%= render UI::ChartCard.new(title: t(".biggest.title"), hint: t(".biggest.hint")) do %>
+        <ul class="divide-y divide-subdued">
+          <% @report.biggest(8).each do |row| %>
+            <li>
+              <%= link_to entry_path(row.entry), data: { turbo_frame: "drawer" }, class: "flex items-center justify-between gap-3 py-2 px-2 -mx-2 rounded-md text-sm hover:bg-surface-hover focus-ring" do %>
+                <span class="min-w-0">
+                  <span class="block text-primary truncate"><%= row.name %></span>
+                  <span class="block text-xs text-secondary"><%= l(row.date, format: :short) %><% if row.charges > 1 %> · <%= t(".biggest.installments", count: row.charges) %><% end %></span>
+                </span>
+                <span class="font-medium text-primary tabular-nums privacy-sensitive shrink-0"><%= money.(row.amount) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+        <%= render DS::Link.new(variant: "ghost", text: t(".see_all", count: @report.rows.size), href: transactions_path(q: { tags: [ @trip.tag.name ] })) %>
+      <% end %>
+    </div>
+  <% elsif @trip.tag %>
+    <div class="bg-container rounded-xl shadow-border-xs">
+      <%= render DS::EmptyState.new(icon: "tag", title: t(".empty_title"), description: t(".empty_description", tag: @trip.tag.name)) %>
+    </div>
+  <% end %>
+
+  <% if @trip.items.any? %>
+    <%= render UI::ChartCard.new(title: t(".plan.title"), hint: t(".plan.hint"), figure: money.(@trip.items.sum(&:amount))) do %>
+      <ul class="divide-y divide-subdued">
+        <% @trip.items.sort_by { |item| -item.amount }.each do |item| %>
+          <li class="flex items-center justify-between gap-3 py-2 text-sm">
+            <span class="text-primary truncate"><%= item.name %><% if item.category %><span class="text-secondary"> · <%= item.category.name %></span><% end %></span>
+            <span class="font-medium text-primary tabular-nums privacy-sensitive"><%= money.(item.amount) %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% end %>
+
+  <% suggestions = Current.user.guest? ? [] : @report.suggestions.to_a %>
+  <% if suggestions.any? %>
+    <%= render UI::ChartCard.new(title: t(".suggestions.title"), hint: t(".suggestions.hint")) do %>
+      <%= form_with url: tag_transactions_trip_path(@trip), class: "space-y-3" do %>
+        <ul class="divide-y divide-subdued max-h-96 overflow-y-auto pr-3">
+          <% suggestions.each do |entry| %>
+            <li>
+              <label class="flex items-center gap-3 py-2 text-sm cursor-pointer">
+                <%= check_box_tag "entry_ids[]", entry.id, false, id: nil, class: "checkbox checkbox--light" %>
+                <span class="min-w-0 grow">
+                  <span class="block text-primary truncate"><%= entry.name %></span>
+                  <span class="block text-xs text-secondary"><%= l(entry.date, format: :short) %> · <%= entry.account.name %></span>
+                </span>
+                <span class="font-medium text-primary tabular-nums privacy-sensitive shrink-0"><%= analytics_money(entry.amount, entry.currency) %></span>
+              </label>
+            </li>
+          <% end %>
+        </ul>
+        <%= render DS::Button.new(type: "submit", text: t(".suggestions.add"), icon: "plus") %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if @trip.notes.present? %>
+    <section class="bg-container rounded-xl shadow-border-xs p-5 text-sm text-primary"><%= simple_format(@trip.notes) %></section>
+  <% end %>
+</div>

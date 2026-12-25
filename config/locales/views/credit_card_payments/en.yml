@@ -1,0 +1,6 @@
+---
+en:
+  credit_card_payments:
+    create:
+      missing_exchange_rate: There is no exchange rate between these two accounts for that date.
+      success: Payment recorded. The purchases it covers are marked as paid.

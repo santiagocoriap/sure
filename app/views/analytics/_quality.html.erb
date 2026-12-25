@@ -1,0 +1,65 @@
+<%# locals: (data:, filters:) %>
+<% quality = Analytics::Quality.new(data, user: Current.user) %>
+<% links = {
+     uncategorized: analytics_transactions_path(filters, category: Category.uncategorized),
+     unconfirmed_transfers: auto_matches_path
+   } %>
+<div class="grid grid-cols-1 @4xl:grid-cols-3 gap-4">
+  <%= render UI::ChartCard.new(title: t("analytics.quality.score"), hint: t("analytics.quality.score_hint")) do %>
+    <div class="flex justify-center py-4">
+      <% if quality.score %>
+        <%= render DS::ProgressRing.new(percent: quality.score, size: 160, stroke_width: 10, tone: quality.score >= 90 ? :success : (quality.score >= 70 ? :warning : :destructive), label: t("analytics.quality.score")) %>
+      <% else %>
+        <%= render "analytics/nothing" %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= render UI::ChartCard.new(title: t("analytics.quality.title"), hint: t("analytics.quality.hint"), class: "@4xl:col-span-2") do %>
+    <ul class="divide-y divide-subdued">
+      <% quality.checks.each do |check| %>
+        <li class="flex items-center gap-3 py-3">
+          <%= icon check.ok? ? "circle-check" : "circle-alert", color: check.ok? ? "success" : "warning" %>
+          <span class="grow min-w-0">
+            <span class="block text-sm text-primary"><%= t("analytics.quality.checks.#{check.key}.title") %></span>
+            <span class="block text-xs text-secondary"><%= t("analytics.quality.checks.#{check.key}.#{check.ok? ? "ok" : "problem"}", count: check.count) %></span>
+          </span>
+          <% if !check.ok? && links[check.key] %>
+            <%= render DS::Link.new(variant: "outline", size: :sm, text: t("analytics.quality.fix"), href: links[check.key]) %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>
+
+<% if quality.possible_duplicates.any? %>
+  <%= render UI::ChartCard.new(title: t("analytics.quality.duplicates_title"), hint: t("analytics.quality.duplicates_hint")) do %>
+    <ul class="divide-y divide-subdued">
+      <% quality.possible_duplicates.each do |rows| %>
+        <li>
+          <%= link_to transaction_path(rows.last.entry_id), data: { turbo_frame: "drawer" }, class: "flex items-center justify-between gap-3 py-2.5 px-2 -mx-2 rounded-md text-sm hover:bg-surface-hover focus-ring" do %>
+            <span class="min-w-0">
+              <span class="block text-primary truncate"><%= rows.first.name %></span>
+              <span class="block text-xs text-secondary"><%= l(rows.first.date, format: :short) %> · <%= t("analytics.times", count: rows.size) %></span>
+            </span>
+            <span class="font-medium text-primary tabular-nums privacy-sensitive shrink-0"><%= analytics_money(rows.first.amount, data.currency) %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>
+
+<% if quality.cards_without_dates.any? %>
+  <%= render UI::ChartCard.new(title: t("analytics.quality.cards_title"), hint: t("analytics.quality.cards_hint")) do %>
+    <ul class="divide-y divide-subdued">
+      <% quality.cards_without_dates.each do |account| %>
+        <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+          <span class="text-primary truncate"><%= account.name %></span>
+          <%= render DS::Link.new(variant: "outline", size: :sm, text: t("analytics.quality.set_dates"), href: edit_credit_card_path(account), frame: :modal) %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

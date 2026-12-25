@@ -48,6 +48,9 @@ module Assistant
   # and the web blocks guests from a rule's confirmation page too. A
   # classification proposal is a family-level write as well.
   FAMILY_CONFIG_FUNCTION_CLASSES = [
+    Function::CreateAccount,
+    Function::CreateTrip,
+    Function::UpdateTrip,
     Function::CreateTag,
     Function::UpdateTag,
     Function::CreateCategory,
@@ -132,7 +135,19 @@ module Assistant
         Function::GetTransferMatchCandidates,
         Function::MatchTransfer,
         Function::ReviewTransfer,
-        Function::UpdateBudget
+        Function::UpdateBudget,
+        Function::CreateAccount,
+        Function::UpdateAccount,
+        Function::CreateTransfer,
+        Function::GetCardStatements,
+        Function::SetCardStatement,
+        Function::PayCard,
+        Function::CreateInstallmentPlan,
+        Function::BulkUpdateTransactions,
+        Function::GetTrips,
+        Function::CreateTrip,
+        Function::UpdateTrip,
+        Function::GetAnalytics
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?

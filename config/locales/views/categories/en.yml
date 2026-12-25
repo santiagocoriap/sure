@@ -19,6 +19,8 @@ en:
     form:
       placeholder: Category name
       name_label: Name
+      internal_transfer: Internal transfers
+      internal_transfer_description: Money that you moved between your own accounts. It does not count as income or expense.
       unassigned: "(unassigned)"
       parent_category_label: "Parent category (optional)"
       trigger_label: Choose color and icon

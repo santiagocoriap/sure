@@ -23,6 +23,23 @@ class Tag < ApplicationRecord
   scope :alphabetically, -> { order(:name, :id) }
 
   class << self
+    # Adds and removes tags and keeps the others. The caller scopes `entries` to
+    # those the user may annotate and the ids to the family.
+    def change_on!(entries, add: [], remove: [])
+      transaction do
+        rows = entries.where(entryable_type: "Transaction").pluck(:id, :entryable_id)
+        current = Tagging.where(taggable_type: "Transaction", taggable_id: rows.map(&:last))
+          .pluck(:taggable_id, :tag_id).group_by(&:first).transform_values { |pairs| pairs.map(&:last).sort }
+
+        rows.group_by { |_id, transaction_id| current.fetch(transaction_id, []) }.sum do |tag_ids, group|
+          wanted = (tag_ids | add) - remove
+          next 0 if wanted.sort == tag_ids
+
+          Entry.where(id: group.map(&:first)).includes(:entryable).bulk_update!({ tag_ids: wanted }, update_tags: true)
+        end
+      end
+    end
+
     def untagged
       new(name: I18n.t(UNTAGGED_NAME_KEY), color: UNCATEGORIZED_COLOR)
     end
@@ -72,6 +89,8 @@ class Tag < ApplicationRecord
           move_taggings_to(replacement)
           # Properties counting this tag's transactions as costs follow them.
           Property.where(cost_tag_id: id).update_all cost_tag_id: replacement.id
+          # A trip follows its transactions too, unless the replacement already has one.
+          Trip.where(tag_id: id).update_all(tag_id: replacement.id) unless Trip.exists?(tag_id: replacement.id)
         end
         destroy!
       end

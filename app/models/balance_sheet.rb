@@ -38,6 +38,11 @@ class BalanceSheet
     assets.total - liabilities.total
   end
 
+  # Everything owned, before debts.
+  def gross_worth_money
+    assets.total_money
+  end
+
   # If the user hasn't selected anything, we just default to checking accounts and cash
   NET_CASH_DEFAULT_DEPOSITORY_SUBTYPES = %w[checking cash].freeze
 

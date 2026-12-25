@@ -16,12 +16,16 @@ class BalanceSheet::AccountTotals
   private
     attr_reader :family, :user, :sync_status_monitor
 
-    AccountRow = Data.define(:account, :converted_balance, :is_syncing, :included_in_finances, :exclude_from_reports) do
+    AccountRow = Data.define(:account, :converted_balance, :is_syncing, :included_in_finances, :exclude_from_reports, :scheduled_charges) do
       def syncing? = is_syncing
       def included_in_finances? = included_in_finances
       # Whether this account is excluded from financial reports, dashboards,
       # and exports.
       def exclude_from_reports? = exclude_from_reports
+
+      # Matches converted_balance, so a row and its group total agree.
+      def balance = scheduled_charges.zero? ? account.balance : account.balance.to_d + scheduled_charges
+      def balance_money = balance && Money.new(balance, account.currency)
 
       # Allows Rails path helpers to generate URLs from the wrapper
       def to_param = account.to_param
@@ -59,7 +63,8 @@ class BalanceSheet::AccountTotals
           converted_balance: converted_balance_for(account),
           is_syncing: sync_status_monitor.account_syncing?(account),
           included_in_finances: finance_account_ids.nil? || finance_account_ids.include?(account.id),
-          exclude_from_reports: account.exclude_from_reports?
+          exclude_from_reports: account.exclude_from_reports?,
+          scheduled_charges: scheduled_card_charges[account.id] || 0
         )
       end
     end
@@ -104,9 +109,17 @@ class BalanceSheet::AccountTotals
     # shows its own balance, and the page says the currency is missing.
     # @return [BigDecimal] balance in the family's currency
     def converted_balance_for(account)
-      return account.balance if account.currency == family.currency
+      scheduled = scheduled_card_charges[account.id]
+      balance = scheduled ? account.balance.to_d + scheduled : account.balance
+      return balance if account.currency == family.currency
 
       rate = exchange_rates[account.currency]
-      rate ? account.balance * rate : BigDecimal(0)
+      rate ? balance * rate : BigDecimal(0)
+    end
+
+    # Installments still to be billed are debt already, though the account's
+    # own balance leaves future-dated entries out.
+    def scheduled_card_charges
+      @scheduled_card_charges ||= CreditCard::ScheduledCharges.new(accounts.select(&:credit_card?)).totals
     end
 end

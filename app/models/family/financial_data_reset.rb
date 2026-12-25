@@ -31,6 +31,7 @@ class Family::FinancialDataReset
     budgets
     budget_categories
     categories
+    trips
     tags
     taggings
     merchants
@@ -134,6 +135,7 @@ class Family::FinancialDataReset
       scope(:rule_groups).destroy_all
       scope(:budgets).destroy_all
       scope(:categories).destroy_all
+      scope(:trips).destroy_all
       scope(:tags).destroy_all
       scope(:merchants).destroy_all
       delete_provider_items!
@@ -267,6 +269,7 @@ class Family::FinancialDataReset
           budgets: budget_scope,
           budget_categories: BudgetCategory.where(budget_id: budget_ids),
           categories: Category.where(family_id: family.id),
+          trips: Trip.where(family_id: family.id),
           tags: tag_scope,
           taggings: Tagging.where(tag_id: tag_scope.select(:id)),
           merchants: FamilyMerchant.where(family_id: family.id),

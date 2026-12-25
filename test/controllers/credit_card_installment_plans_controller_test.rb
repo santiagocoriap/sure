@@ -43,6 +43,27 @@ class CreditCardInstallmentPlansControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to account_path(@account, tab: "installments")
   end
 
+  test "an edit cannot move a plan to another account" do
+    plan = credit_card_installment_plans(:iphone)
+
+    patch credit_card_installment_plan_path(plan), params: {
+      credit_card_installment_plan: { account_id: accounts(:depository).id, name: "Phone" }
+    }
+
+    assert_equal [ "Phone", @account ], [ plan.reload.name, plan.account ]
+  end
+
+  test "rejects a payment account of another family" do
+    plan = credit_card_installment_plans(:iphone)
+    other = families(:empty).accounts.create!(name: "Other", balance: 0, currency: "USD", accountable: Depository.new)
+
+    patch credit_card_installment_plan_path(plan), params: {
+      credit_card_installment_plan: { payment_account_id: other.id }
+    }
+
+    assert_not_equal other, plan.reload.payment_account
+  end
+
   test "post_next marks the next installment paid" do
     plan = credit_card_installment_plans(:iphone)
     plan.update!(installments_count: 3, paid_installments: 1)
@@ -66,25 +87,5 @@ class CreditCardInstallmentPlansControllerTest < ActionDispatch::IntegrationTest
   test "installments tab renders with the schedule and override controls" do
     get account_path(@account, tab: "installments")
     assert_response :success
-  end
-
-  test "pay_due pays this month's installments across the card's plans" do
-    plan = credit_card_installment_plans(:iphone)
-    plan.update!(
-      installments_count: 6,
-      paid_installments: 0,
-      total_amount: 1200,
-      first_payment_on: 2.months.ago.to_date.beginning_of_month,
-      payment_account: accounts(:depository)
-    )
-    due = plan.installments_due_through
-    assert_operator due, :>=, 1
-
-    post pay_due_credit_card_installment_plans_path, params: {
-      credit_card_installment_plan: { account_id: @account.id }
-    }
-
-    assert_equal due, plan.reload.paid_installments
-    assert_redirected_to account_path(@account, tab: "installments")
   end
 end

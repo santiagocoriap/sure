@@ -239,6 +239,9 @@ class CreditCard < ApplicationRecord
   # comes before the close day. Neither moves for weekends or holidays.
   def payment_due_date_for(close_date)
     return nil if close_date.nil?
+
+    recorded = recorded_due_date_for(close_date)
+    return recorded if recorded
     return close_date + due_days_after_close if due_days_after_close.present?
     return nil if due_day.blank?
 

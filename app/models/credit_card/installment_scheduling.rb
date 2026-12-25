@@ -16,116 +16,74 @@ module CreditCard::InstallmentScheduling
     return available_credit if available_credit.present?
     return nil if credit_limit.blank? || account.blank?
 
-    [ credit_limit - account.balance, 0 ].max
+    [ credit_limit - total_debt, 0 ].max
+  end
+
+  # The limit, or without one the debt plus the credit still available.
+  def estimated_credit_limit
+    credit_limit.presence || (total_debt + available_credit if available_credit.present?)
   end
 
   # Unlike CreditCard#utilization_percent, estimates the limit from the balance
   # and the available credit when no limit is set, and stops at 100 for the bar.
   def estimated_utilization_percent
-    limit = credit_limit.presence || (available_credit.present? && account.present? ? account.balance + available_credit : nil)
-    return nil if limit.blank? || limit <= 0 || account.blank?
+    return nil if account.blank?
 
-    ((account.balance / limit) * 100).clamp(0, 100)
+    limit = estimated_credit_limit
+    return nil if limit.blank? || limit <= 0
+
+    ((total_debt / limit) * 100).clamp(0, 100)
+  end
+
+  # Billed debt plus the installments still to be billed: a purchase in
+  # installments takes up its whole price of the limit from the first day.
+  def total_debt
+    account.balance + (CreditCard::ScheduledCharges.new([ account ]).totals[account.id] || 0)
+  end
+
+  # The real due date the user recorded for the statement closing near `close_date`.
+  def recorded_due_date_for(close_date)
+    account&.credit_card_billing_cycles.to_a
+           .select { |cycle| (cycle.closing_on - close_date).abs < CreditCardBillingCycle::MIN_DAYS_APART }
+           .min_by { |cycle| (cycle.closing_on - close_date).abs }&.due_on
+  end
+
+  # The card's statements, real dates first and usual days for the rest.
+  def statement_schedule
+    CreditCard::StatementSchedule.new(
+      closing_day: closing_day,
+      due_day: due_day,
+      cycles: account&.credit_card_billing_cycles.to_a
+    )
+  end
+
+  # Every payment due in the period. A month can hold two, when one statement
+  # is due at its start and the next at its end.
+  def payment_due_dates_in(period)
+    statement_schedule.due_between(*period_bounds(period)).map(&:due_on)
   end
 
   def payment_due_on_for(period)
-    override = billing_cycle_due_in(period)
-    return override.due_on if override
-
-    cycle_date_for(due_day, period)
+    payment_due_dates_in(period).first
   end
 
   def closing_on_for(period)
-    override = billing_cycle_closing_in_period(period)
-    return override.closing_on if override
-
-    cycle_date_for(closing_day, period)
+    statement_schedule.closing_between(*period_bounds(period)).first&.closing_on
   end
 
-  # The actual closing date for the month containing `date` (a per-month override
-  # if one exists, otherwise the default closing day).
-  def closing_on_in_month(date)
-    cycle = billing_cycle_closing_in_month(date)
-    return cycle.closing_on if cycle
-    return nil if closing_day.blank?
-
-    day_in_month(closing_day, date)
-  end
-
-  # The actual payment due date for the month containing `date`.
-  def due_on_in_month(date)
-    cycle = billing_cycle_due_in(date)
-    return cycle.due_on if cycle
-    return nil if due_day.blank?
-
-    day_in_month(due_day, date)
-  end
-
-  # First installment payment date for a purchase made on `purchase_date`.
-  # Posts the day before the due date, in the cycle AFTER the statement the
-  # purchase closes in. Per-month billing-cycle overrides take precedence over
-  # the default closing/due days. Falls back to the first of next month when the
-  # card has no cycle days configured.
+  # First installment payment date for a purchase made on `purchase_date`: the
+  # day before the due date of the statement it closes in. Falls back to the
+  # first of next month when the card has no statement dates.
   def installment_first_payment_on(purchase_date)
-    return purchase_date.next_month.beginning_of_month if closing_day.blank? || due_day.blank?
-
-    month = purchase_date.beginning_of_month
-    loop do
-      cycle = billing_cycle_closing_in_month(month)
-      close = cycle&.closing_on || day_in_month(closing_day, month)
-
-      if close >= purchase_date
-        due = cycle&.due_on || next_due_after(close)
-        return due - 1
-      end
-
-      month = month.next_month
-    end
+    statement = statement_schedule.covering(purchase_date)
+    statement ? statement.due_on - 1 : purchase_date.next_month.beginning_of_month
   end
 
   private
-    def billing_cycles
-      @billing_cycles ||= (account&.credit_card_billing_cycles&.to_a || [])
-    end
+    def period_bounds(period)
+      return [ period.start_date, period.end_date ] if period.respond_to?(:start_date)
+      return [ period.first, period.last ] if period.is_a?(Range)
 
-    def billing_cycle_closing_in_month(date)
-      billing_cycles.find { |c| c.closing_on.beginning_of_month == date.beginning_of_month }
-    end
-
-    def billing_cycle_due_in(period)
-      period_start = period.respond_to?(:start_date) ? period.start_date : (period.respond_to?(:first) ? period.first : period.beginning_of_month)
-      period_end = period.respond_to?(:end_date) ? period.end_date : (period.respond_to?(:last) ? period.last : period.end_of_month)
-      billing_cycles.find { |c| c.due_on >= period_start && c.due_on <= period_end }
-    end
-
-    def billing_cycle_closing_in_period(period)
-      period_start = period.respond_to?(:start_date) ? period.start_date : period.first
-      period_end = period.respond_to?(:end_date) ? period.end_date : period.last
-      billing_cycles.find { |c| c.closing_on >= period_start && c.closing_on <= period_end }
-    end
-
-    # The first payment due date strictly after the given closing date. When the
-    # due day falls later in the closing month (e.g. closes the 3rd, due the 13th)
-    # the payment is due that same month; otherwise it rolls to the next month.
-    def next_due_after(close)
-      candidate = day_in_month(due_day, close)
-      candidate = day_in_month(due_day, close.next_month) if candidate <= close
-      candidate
-    end
-
-    def day_in_month(day, ref_date)
-      Date.new(ref_date.year, ref_date.month, [ day, ref_date.end_of_month.day ].min)
-    end
-
-    def cycle_date_for(day, period)
-      return nil if day.blank?
-
-      period_start = period.respond_to?(:start_date) ? period.start_date : period.first
-      period_end = period.respond_to?(:end_date) ? period.end_date : period.last
-      date = Date.new(period_start.year, period_start.month, [ day, period_start.end_of_month.day ].min)
-      date = date.next_month if date < period_start
-      return nil if date > period_end
-
-      date
+      [ period.beginning_of_month, period.end_of_month ]
     end
 end

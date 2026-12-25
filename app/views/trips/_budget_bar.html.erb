@@ -1,0 +1,10 @@
+<%# locals: (report:, trip:) %>
+<%# Spent, then still to pay (paler). Past the budget the bar turns red. %>
+<% color = report.over_budget? ? "var(--color-destructive)" : trip_color(trip) %>
+<% scale = [ trip.spending_limit, report.total ].max %>
+<span class="flex h-2 rounded-full bg-surface-inset overflow-hidden gap-0.5" role="img" aria-label="<%= t("trips.used", percent: report.used_percent) %>">
+  <span class="block h-full" style="width: <%= (report.spent / scale * 100).clamp(0, 100).to_f.round(1) %>%; background-color: <%= color %>"></span>
+  <% if report.still_to_pay.positive? %>
+    <span class="block h-full" style="width: <%= (report.still_to_pay / scale * 100).clamp(0, 100).to_f.round(1) %>%; background-color: color-mix(in oklab, <%= color %> 45%, transparent)"></span>
+  <% end %>
+</span>

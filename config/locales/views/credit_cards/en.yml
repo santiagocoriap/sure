@@ -91,20 +91,40 @@ en:
         one: "across 1 active plan"
         other: "across %{count} active plans"
       active_title: Active plans
+      add_statement: Add another statement
+      all_paid: Everything on this card is paid.
+      already_paid: Already paid
+      card_payment: Card payment
+      closes_on: "Closes %{date}"
+      date_confirmed: Confirmed
+      date_estimated: Estimated
+      due_on: "Due %{date}"
+      items:
+        one: 1 item
+        other: "%{count} items"
+      no_due_date: No due date
+      overdue: Overdue
+      paid: Paid
+      partly_paid: Partly paid
+      pay_card: Record payment
+      pay_description: Record what you paid. The oldest purchases and installments are marked as paid first.
+      to_pay: To pay
+      total_debt: Total debt
+      use_usual_dates: Use usual dates
       available_credit: Available
       budgeted_this_month: Budgeted this month
       card_usage: Card usage
       card_usage_description: Closing and due dates are used to place monthly card payments into the budget period.
       closing_date: Closing date
       confirm_delete: Delete this installment plan?
-      cycle_row: "Closes %{closing} · Due %{due}"
       day_monthly: "%{day} monthly"
       delete: Delete
       due_date: Due date
       empty: No installment plans yet.
       form:
         add: Add plan
-        add_cycle: Add override
+        add_cycle: Add statement
+        amount: "Amount (%{currency})"
         closing_on: Closing date
         due_on: Due date
         first_payment_on: First payment
@@ -112,27 +132,28 @@ en:
         name: Name
         name_placeholder: iPhone 15 Pro
         paid_installments: Paid
+        paid_on: Paid on
         payment_account: Paid from
+        no_payment_account: "No account (only lower the debt)"
         payment_account_blank: "Don't track payments"
+        save_dates: Save
         total_amount: Total amount
       statement_dates: Statement dates
-      statement_dates_description: Override the closing and due dates for any month that differs from the usual days.
-      due_this_month: Installments due this month
-      due_this_month_description:
-        one: 1 installment is due across your plans
-        other: "%{count} installments are due across your plans"
+      statement_dates_description: Correct any date that differs from the bank. The installments due on it move too. A month can have two due dates.
       includes_recurring: Includes card minimums, installments, and recurring payments.
       mark_next_paid: Mark next paid
-      pay_due: "Pay %{amount}"
       next_due: "Next payment due %{date}"
       unmark_last: "Undo last"
       monthly: Monthly
-      monthly_burden: Monthly burden
+      installment_count:
+        one: "%{count} installment"
+        other: "%{count} installments"
+      monthly_burden: Installments on the next statement
       new_plan: New installment plan
       payment_number: "Payment %{current} of %{total}"
       plan_progress: "%{paid} of %{total} installments paid"
       remaining: Remaining
-      remaining_liability: Remaining liability
+      remaining_liability: Installments still to pay
       still_to_pay: still to be paid
       total: Total
       unknown: Unknown

@@ -544,9 +544,7 @@ class Budget < ApplicationRecord
       .sum do |account|
         card = account.accountable
         next 0.to_d if card.minimum_payment.blank?
-        next 0.to_d if card.payment_due_on_for(period).blank?
-
-        card.minimum_payment
+        card.minimum_payment * card.payment_due_dates_in(period).size
       end
   end
 

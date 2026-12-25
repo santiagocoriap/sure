@@ -1,0 +1,6 @@
+<%# locals: (query:) %>
+<% query.each do |name, value| %>
+  <% Array(value).each do |item| %>
+    <%= hidden_field_tag(value.is_a?(Array) ? "#{name}[]" : name, item, id: nil) %>
+  <% end %>
+<% end %>

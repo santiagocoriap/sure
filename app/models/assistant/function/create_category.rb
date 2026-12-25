@@ -38,6 +38,10 @@ class Assistant::Function::CreateCategory < Assistant::Function
           type: "string",
           description: "Lucide icon name (e.g. 'shopping-cart'). Suggested from name if omitted."
         },
+        internal_transfer: {
+          type: "boolean",
+          description: "True when this category is for money moved between the user's own accounts. Its transactions then never count as income or expense."
+        },
         parent_id: {
           type: "string",
           description: "ID of an existing top-level category to nest under (makes this a subcategory). Use get_categories to find ids."
@@ -57,6 +61,7 @@ class Assistant::Function::CreateCategory < Assistant::Function
     color = params["color"].presence || Category::COLORS.sample
     icon = params["icon"].presence || Category.suggested_icon(name)
     attrs = { name: name, color: color, lucide_icon: icon }
+    attrs[:internal_transfer] = params["internal_transfer"] == true
 
     if params["parent_id"].present?
       return error("parent_not_found", "Parent category with id '#{params["parent_id"]}' not found.") unless valid_uuid?(params["parent_id"])
@@ -76,7 +81,7 @@ class Assistant::Function::CreateCategory < Assistant::Function
 
   private
     def serialize(c)
-      { id: c.id, name: c.name, name_with_parent: c.name_with_parent, color: c.color, icon: c.lucide_icon, parent_id: c.parent_id }
+      { id: c.id, name: c.name, name_with_parent: c.name_with_parent, color: c.color, icon: c.lucide_icon, parent_id: c.parent_id, internal_transfer: c.internal_transfer }
     end
 
     def error(key, message)

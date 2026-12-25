@@ -1,0 +1,74 @@
+<%# locals: (data:, filters:) %>
+<% commitments = Analytics::Commitments.new(data, user: Current.user) %>
+<% currency = data.currency %>
+<% palette = AnalyticsHelper::SERIES_COLORS %>
+<% cards = commitments.cards %>
+<% color_of = cards.each_with_index.to_h { |card, index| [ card.account.id, palette[index] ] } %>
+
+<div class="grid grid-cols-1 @4xl:grid-cols-3 gap-4">
+  <% months = commitments.by_month %>
+  <% named = cards.select { |card| color_of[card.account.id] && months.any? { |month| month.values[card.account.id].to_d.positive? } } %>
+  <% keys = named.map { |card| { id: card.account.id, name: card.account.name, color: color_of[card.account.id] } } %>
+  <% keys << { id: "other", name: t("analytics.other"), color: AnalyticsHelper::CHART_COLORS[:other] } if cards.size > palette.size %>
+  <% rows = months.map { |month|
+       values = month.values.transform_values(&:to_f)
+       values["other"] = values.except(*named.map { |card| card.account.id }).values.sum
+       { label: l(month.month, format: "%b"), title: l(month.month, format: "%B %Y"), values: values } } %>
+  <%= render UI::ChartCard.new(title: t("analytics.commitments.title"), hint: t("analytics.commitments.hint"), figure: analytics_money(commitments.total_debt, currency), legend: keys.many? ? keys : [], class: "@4xl:col-span-2",
+        table: [ [ t("analytics.table.month"), *keys.pluck(:name) ] ] + rows.map { |row| [ row[:title], *keys.map { |key| analytics_money(row[:values][key[:id]] || 0, currency) } ] }) do %>
+    <% if rows.any? %>
+      <%= analytics_chart(:stack, { keys: keys, total: t("analytics.total"), rows: rows }, currency: currency, height: "h-72") %>
+    <% else %>
+      <%= render "analytics/nothing", text: t("analytics.commitments.none") %>
+    <% end %>
+  <% end %>
+
+  <%= render UI::ChartCard.new(title: t("analytics.limits.title"), hint: t("analytics.limits.hint")) do %>
+    <% if cards.any? %>
+      <ul class="space-y-3">
+        <% cards.each do |card| %>
+          <li>
+            <%= link_to account_path(card.account, tab: "installments"), class: "block rounded-md px-2 py-1.5 -mx-2 hover:bg-surface-hover focus-ring" do %>
+              <span class="flex items-baseline justify-between gap-3 text-sm">
+                <span class="text-primary truncate"><%= card.account.name %></span>
+                <span class="font-medium text-primary tabular-nums privacy-sensitive shrink-0"><%= analytics_money(card.debt, currency) %></span>
+              </span>
+              <% if card.used %>
+                <span class="flex items-center gap-2 mt-1.5">
+                  <span class="grow h-1.5 rounded-full bg-surface-inset overflow-hidden" aria-hidden="true">
+                    <span class="block h-full rounded-full" style="width: <%= card.used.clamp(0, 100) %>%; background-color: <%= card.used >= 80 ? "var(--color-destructive)" : color_of[card.account.id] || AnalyticsHelper::CHART_COLORS[:other] %>"></span>
+                  </span>
+                  <span class="text-xs text-secondary tabular-nums"><%= t("analytics.limits.used", percent: card.used) %></span>
+                </span>
+              <% else %>
+                <span class="block text-xs text-secondary mt-1"><%= t("analytics.limits.no_limit") %></span>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <%= render "analytics/nothing", text: t("analytics.limits.none") %>
+    <% end %>
+  <% end %>
+</div>
+
+<div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+  <% index = commitments.currency_index %>
+  <% if index %>
+    <% series = index[:series].map.with_index { |(code, values), position| { name: code, color: palette[position], values: values } } %>
+    <%= render UI::ChartCard.new(title: t("analytics.currency_index.title"), hint: t("analytics.currency_index.hint"), legend: series,
+          table: [ [ t("analytics.table.month"), *series.pluck(:name) ] ] + index[:months].each_with_index.map { |month, position| [ l(month, format: "%B %Y"), *series.map { |set| set[:values][position] } ] }) do %>
+      <%= analytics_chart(:index, { labels: index[:months].map { |month| analytics_month_label(month, index[:months]) }, series: series }, currency: currency) %>
+    <% end %>
+  <% end %>
+
+  <% accounts = Analytics::Spending.new(data).accounts %>
+  <%= render UI::ChartCard.new(title: t("analytics.accounts.title"), hint: t("analytics.accounts.hint"), class: ("@4xl:col-span-2" if index.nil?)) do %>
+    <% if accounts.any? %>
+      <%= render "analytics/bar_list", currency: currency, rows: accounts.map { |row| { name: row.name, amount: row.amount, note: number_to_percentage(row.share, precision: 0) } } %>
+    <% else %>
+      <%= render "analytics/nothing" %>
+    <% end %>
+  <% end %>
+</div>

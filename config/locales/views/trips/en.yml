@@ -1,0 +1,114 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        trip:
+          attributes:
+            ends_on:
+              before_start: must be on or after the first day
+  trips:
+    index:
+      title: Trips
+      new: New trip
+      empty_title: No trips yet
+      empty_description: Plan a trip with its own budget. Tag its transactions and see what it really cost.
+    status:
+      current: Now
+      upcoming: Next
+      past: Past
+    starts_in:
+      one: "In %{count} day"
+      other: "In %{count} days"
+    days:
+      one: "%{count} day"
+      other: "%{count} days"
+    day_of: "Day %{day} of %{days}"
+    of_budget: "of %{amount}"
+    per_day: "%{amount} per day"
+    used: "%{percent}% of the budget"
+    new:
+      title: New trip
+    edit:
+      title: Edit trip
+    create:
+      success: Trip created.
+    update:
+      success: Trip saved.
+    destroy:
+      success: Trip deleted. Its transactions and its tag stay.
+    tag_transactions:
+      success:
+        one: "%{count} transaction added to the trip."
+        other: "%{count} transactions added to the trip."
+    form:
+      name: Name
+      name_placeholder: Summer in Brazil
+      destination: Destination
+      destination_placeholder: Rio de Janeiro
+      starts_on: First day
+      ends_on: Last day
+      budget: Budget
+      budget_placeholder: Optional
+      icon: Icon
+      tag: Tag
+      tag_blank: Create one with the name of the trip
+      plan: Plan by item
+      plan_hint: Optional. Pick a category to compare the plan with what you spend.
+      item_name: Item
+      item_placeholder: Hotel
+      item_amount: Amount
+      item_category: Category
+      item_no_category: None
+      remove_item: Remove this item
+      notes: Notes
+      create: Create trip
+      save: Save trip
+    show:
+      edit: Edit
+      delete: Delete
+      left: "%{amount} left of %{budget}"
+      over: "%{amount} over %{budget}"
+      how_it_works: "Every transaction with the tag “%{tag}” is part of this trip."
+      no_tag: This trip has no tag, so it cannot find its transactions. Edit the trip and choose one.
+      empty_title: No expenses yet
+      empty_description: "Add the tag “%{tag}” to a transaction and it shows here."
+      see_all:
+        one: "See %{count} transaction"
+        other: "See all %{count} transactions"
+      kpis:
+        cost_per_day:
+          label: Cost per day
+          hint: The full cost, bookings included, divided by the days of the trip.
+        on_trip_per_day:
+          label: Spent per day there
+          hint: Only what you spend on the days of the trip.
+        booked_before:
+          label: Paid before
+          hint: What you paid before the first day, such as flights.
+        left_per_day:
+          label: Left per day
+          hint: What is left of the budget for each day that remains.
+        still_to_pay:
+          label: Still to pay
+          hint: Installments and other charges with a future date.
+      daily:
+        title: Day by day
+        hint: Spending on each day of the trip.
+      categories:
+        title: Where the money went
+        hint: Cost by category. A plan for a category shows next to it.
+        planned: "plan %{amount}"
+      biggest:
+        title: Biggest expenses
+        hint: The purchases that cost the most. The installments of a purchase count as one.
+        installments:
+          one: "%{count} installment"
+          other: "%{count} installments"
+      plan:
+        title: Plan
+        hint: What you expected to pay, item by item.
+      suggestions:
+        title: Did these belong to the trip?
+        hint: Expenses on the dates of the trip without its tag.
+        add: Add to trip

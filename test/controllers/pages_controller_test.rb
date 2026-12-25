@@ -561,7 +561,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert sankey_data.fetch("nodes").any? { |node| node.fetch("id").start_with?("expense_") }
   end
 
-  test "dashboard donut separates a letter currency symbol from the amount" do
+  test "dashboard donut writes a category amount in the format of its currency" do
     @family.update!(currency: "RON")
     account = @family.accounts.create!(name: "RON account", balance: 0, currency: "RON", accountable: Depository.new)
     category = @family.categories.create!(name: "Shopping", color: "#FF5733")
@@ -570,7 +570,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get root_path
 
     assert_response :ok
-    assert_select "#segment_#{category.id} [data-donut-chart-target='amount']", text: "Lei\u00A01,234.56"
+    assert_select "#segment_#{category.id} [data-donut-chart-target='amount']", text: Money.new(1234.56, "RON").format
   end
 
   test "dashboard sankey shows investment contributions as invested when they are not spending" do

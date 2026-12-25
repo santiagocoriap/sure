@@ -21,7 +21,7 @@ class CreditCardInstallmentPlan < ApplicationRecord
   validates :paid_installments, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :account_is_credit_card
   validate :paid_installments_not_greater_than_total
-  validate :account_belongs_to_family
+  validate :accounts_belong_to_family
 
   scope :ordered, -> { order(status: :asc, first_payment_on: :asc, created_at: :desc) }
 
@@ -73,14 +73,35 @@ class CreditCardInstallmentPlan < ApplicationRecord
     update!(status: "completed") if remaining_installments.zero? && active?
   end
 
-  # The due date for installment `sequence`. Uses the card's actual due date for
-  # that installment's month — a per-month billing-cycle override when one exists,
-  # otherwise the card's default due day — so every plan lines up with the card's
-  # real due dates. Falls back to the plan's own anchor when the card has no due
-  # day configured.
+  # The due date for installment `sequence`. The first one falls due on the
+  # first statement due on or after `first_payment_on`, and each later one on
+  # the next statement, so a month with two due dates takes two installments.
+  # Falls back to the plan's own anchor when the card has no statement dates.
   def payment_on_for(sequence)
-    nominal_due = (first_payment_on + 1) >> (sequence - 1)
-    account&.credit_card&.due_on_in_month(nominal_due) || (nominal_due - 1)
+    statement = account&.credit_card&.statement_schedule&.nth_due_from(first_payment_on, sequence - 1)
+    statement&.due_on || (((first_payment_on + 1) >> (sequence - 1)) - 1)
+  end
+
+  # Moves the unpaid charges to the card's real due dates after those change.
+  # Charges already billed or paid keep their date.
+  def reschedule_unpaid_charges!
+    installment_charges.where("installment_number > ?", paid_installments).includes(:entry).each do |charge|
+      due_on = payment_on_for(charge.installment_number)
+      next if charge.entry.date <= Date.current || charge.entry.date == due_on
+
+      charge.entry.update!(date: due_on)
+    end
+  end
+
+  # Sets the paid count from what the card's payments cover. Installments
+  # before the first posted charge were paid before the plan was tracked.
+  def update_paid_installments!(paid_transaction_ids)
+    charges = installment_charges.order(:installment_number).pluck(:id, :installment_number)
+    return if charges.empty? || cancelled?
+
+    covered = charges.take_while { |id, _number| paid_transaction_ids.include?(id) }
+    paid = covered.any? ? covered.last.last : charges.first.last - 1
+    update!(paid_installments: paid, status: paid >= installments_count ? "completed" : "active")
   end
 
   # Posts one credit card charge per still-unpaid installment — each for the
@@ -121,14 +142,6 @@ class CreditCardInstallmentPlan < ApplicationRecord
     installments_due_through(through) * monthly_amount
   end
 
-  # Pays every installment due by `through` in one go (the usual "pay the card"
-  # action), recording a payment for each. Returns how many were paid.
-  def pay_due_installments!(through: Date.current.end_of_month)
-    count = installments_due_through(through)
-    count.times { mark_next_installment_paid! }
-    count
-  end
-
   # Reverses the most recent installment payment and steps the counter back.
   def unmark_last_installment_paid!
     return if paid_installments <= 0
@@ -161,10 +174,12 @@ class CreditCardInstallmentPlan < ApplicationRecord
       errors.add(:paid_installments, "cannot be greater than installments count")
     end
 
-    def account_belongs_to_family
-      return if account.blank? || family.blank? || account.family_id == family_id
+    def accounts_belong_to_family
+      return if family.blank?
 
-      errors.add(:account, "must belong to the same family")
+      errors.add(:account, "must belong to the same family") if account && account.family_id != family_id
+      errors.add(:payment_account, "must belong to the same family") if payment_account && payment_account.family_id != family_id
+      errors.add(:category_id, "must belong to the same family") if category_id && !family.categories.exists?(id: category_id)
     end
 
     # Linked transactions split into the monthly purchase charges (which carry an

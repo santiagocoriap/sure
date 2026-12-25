@@ -1,0 +1,54 @@
+<%# locals: (filters:, view:) %>
+<% query = filters.to_params.merge(view: view) %>
+<% periods = Analytics::Filters::PERIODS.excluding("custom").map { |key| [ key, t("analytics.periods.#{key}") ] } %>
+<% periods << [ "custom", analytics_range_label(filters.full_range) ] if filters.period_key == "custom" %>
+<div class="flex flex-wrap items-center gap-2">
+  <% if filters.currency_options.many? %>
+    <%= render DS::SegmentedControl.new(aria_label: t("analytics.filters.currency")) do |control| %>
+      <% filters.currency_options.each do |code| %>
+        <% control.with_segment(code, active: code == filters.currency, href: analytics_path(query.merge(currency: code))) %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render UI::PeriodPicker.new(selected: filters.period_key, url: analytics_path, extra_params: query, options: periods) %>
+
+  <%= render DS::Popover.new(variant: :button, no_padding: true) do |popover| %>
+    <% popover.with_button(type: "button", variant: "outline", icon: "calendar-range", text: t("analytics.filters.dates")) %>
+    <% popover.with_custom_content do %>
+      <%= styled_form_with url: analytics_path, method: :get, class: "p-3 w-56 space-y-2" do |form| %>
+        <%= render "analytics/hidden_fields", query: query.except(:period, :start_date, :end_date) %>
+        <%= hidden_field_tag :period, "custom", id: nil %>
+        <%= form.date_field :start_date, label: t("analytics.filters.from"), value: filters.range.begin, max: Date.current, required: true %>
+        <%= form.date_field :end_date, label: t("analytics.filters.to"), value: filters.range.end, required: true %>
+        <%= render DS::Button.new(type: "submit", text: t("analytics.filters.apply"), full_width: true) %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% {
+       account_ids: Current.user.finance_accounts.visible.alphabetically,
+       category_ids: Current.family.categories.roots.alphabetically,
+       tag_ids: Current.family.tags.alphabetically
+     }.each do |name, options| %>
+    <% next if options.empty? %>
+    <% chosen = filters.public_send(name) %>
+    <%= render "pages/dashboard/filter_popover",
+          button_text: [ t("analytics.filters.#{name}"), chosen.size.nonzero? ].compact.join(" · "),
+          search_label: t("analytics.filters.search"),
+          apply_text: t("analytics.filters.apply"),
+          url: analytics_path,
+          form_data: { turbo_action: "advance" },
+          hidden_fields: query.except(name) do %>
+      <% options.each do |option| %>
+        <%= render "pages/dashboard/filter_popover_option", name: "#{name}[]", value: option.id, checked: chosen.include?(option.id), filter_name: option.name do %>
+          <span class="text-sm text-primary truncate"><%= option.name %></span>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if filters.narrowed? %>
+    <%= render DS::Link.new(variant: "ghost", icon: "x", text: t("analytics.filters.clear"), href: analytics_path(query.except(:account_ids, :category_ids, :tag_ids))) %>
+  <% end %>
+</div>

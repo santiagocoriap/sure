@@ -141,14 +141,13 @@ class UI::AccountPage < ApplicationComponent
         account: account,
         plans: credit_card_installment_plans,
         budget: credit_card_budget,
-        payment_accounts: payment_accounts,
-        billing_cycles: account.credit_card_billing_cycles.ordered
+        payment_accounts: payment_accounts
     end
   end
 
   # Bank/asset accounts an installment plan can be paid from.
   def payment_accounts
-    account.family.accounts.visible.where(accountable_type: "Depository").alphabetically
+    Current.user.accessible_accounts.writable_by(Current.user).visible.where(accountable_type: "Depository").alphabetically
   end
 
   def render_statement_tab

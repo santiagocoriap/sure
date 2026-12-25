@@ -65,6 +65,14 @@
           <%= f.select :parent_id, categories.pluck(:name, :id), { include_blank: t(".unassigned"), label: t(".parent_category_label") }, disabled: category.parent?, data: { action: "change->color-icon-picker#handleParentChange" } %>
         <% end %>
       </div>
+
+      <div class="flex items-center gap-4 justify-between">
+        <div class="text-sm space-y-1">
+          <h4 class="text-primary"><%= t(".internal_transfer") %></h4>
+          <p class="text-secondary"><%= t(".internal_transfer_description") %></p>
+        </div>
+        <%= f.toggle :internal_transfer %>
+      </div>
     </section>
 
     <section>

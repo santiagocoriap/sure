@@ -43,6 +43,10 @@ class Assistant::Function::UpdateCategory < Assistant::Function
           type: "string",
           description: "New Lucide icon name (optional)"
         },
+        internal_transfer: {
+          type: "boolean",
+          description: "True when this category is for money moved between the user's own accounts. Its transactions then never count as income or expense."
+        },
         parent_id: {
           type: "string",
           description: "ID of a top-level category to move this category under, or an empty string to make it top-level (optional)"
@@ -60,7 +64,7 @@ class Assistant::Function::UpdateCategory < Assistant::Function
     attrs[:name] = params["name"].to_s.strip if params["name"].present?
     attrs[:color] = params["color"].to_s.strip if params["color"].present?
     attrs[:lucide_icon] = params["icon"].to_s.strip if params["icon"].present?
-
+    attrs[:internal_transfer] = params["internal_transfer"] if [ true, false ].include?(params["internal_transfer"])
 
     # Only an empty string promotes to top-level; null counts as omitted, and
     # any other value must be the id of a category in the family.
@@ -73,7 +77,7 @@ class Assistant::Function::UpdateCategory < Assistant::Function
       attrs[:parent] = parent
     end
 
-    return error("no_changes", "Provide at least one of name, color, icon, or parent_id to update.") if attrs.empty?
+    return error("no_changes", "Provide at least one of name, color, icon, internal_transfer, or parent_id to update.") if attrs.empty?
 
     if category.update(attrs)
       { success: true, category: serialize(category), message: "Category '#{category.name_with_parent}' updated." }
@@ -84,7 +88,7 @@ class Assistant::Function::UpdateCategory < Assistant::Function
 
   private
     def serialize(c)
-      { id: c.id, name: c.name, name_with_parent: c.name_with_parent, color: c.color, icon: c.lucide_icon, parent_id: c.parent_id }
+      { id: c.id, name: c.name, name_with_parent: c.name_with_parent, color: c.color, icon: c.lucide_icon, parent_id: c.parent_id, internal_transfer: c.internal_transfer }
     end
 
     def error(key, message)

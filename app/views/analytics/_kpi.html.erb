@@ -1,0 +1,15 @@
+<%# locals: (label:, hint:, value:, change: nil, good: nil, trend: [], color: AnalyticsHelper::CHART_COLORS[:current], currency:, change_title: nil) %>
+<div class="bg-container rounded-xl shadow-border-xs p-4 min-w-0 flex flex-col gap-2">
+  <div class="flex items-center justify-between gap-2 min-h-6">
+    <%= render DS::Tooltip.new(text: hint, placement: "top-start") do |tooltip| %>
+      <% tooltip.with_trigger do %>
+        <span class="text-xs font-medium text-secondary cursor-help focus-ring rounded" tabindex="0"><%= label %></span>
+      <% end %>
+    <% end %>
+    <%= analytics_change_pill(change, good: good, title: change_title) %>
+  </div>
+  <p class="text-base sm:text-xl font-medium text-primary tabular-nums privacy-sensitive truncate" title="<%= value %>"><%= value %></p>
+  <% if trend.many? %>
+    <%= analytics_chart(:spark, { values: trend, color: color }, currency: currency, height: "h-9") %>
+  <% end %>
+</div>

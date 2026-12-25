@@ -31,6 +31,7 @@ class Category < ApplicationRecord
 
   before_save :inherit_color_from_parent
   after_update :propagate_color_to_subcategories, if: :saved_change_to_color?
+  after_update :apply_internal_transfer_to_transactions, if: :saved_change_to_internal_transfer?
 
   # prepend: runs before dependent: :nullify's own before_destroy, so the
   # reassignment (which touches entries to bust report caches) still sees the
@@ -440,6 +441,14 @@ class Category < ApplicationRecord
   end
 
   private
+    def apply_internal_transfer_to_transactions
+      if internal_transfer?
+        Transaction.follow_internal_transfer_categories!(transactions)
+      else
+        Transaction.release_internal_transfers!(transactions)
+      end
+    end
+
     def propagate_color_to_subcategories
       subcategories.update_all(color: color, updated_at: Time.current)
     end

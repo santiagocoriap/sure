@@ -314,7 +314,7 @@ class Transfer < ApplicationRecord
           # A pending auto-match never changed the kind (see #confirm!), so a
           # transfer kind on its transactions predates the match and stays.
           if transaction.transfer? && !pending?
-            transaction.update!(kind: "standard")
+            transaction.update!(kind: transaction.category&.internal_transfer? ? "funds_movement" : "standard")
             # A kind locked by update_investment_contribution! belonged to this transfer.
             transaction.unlock_attr!(:kind) if transaction.locked?(:kind)
           end
